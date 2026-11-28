@@ -16,6 +16,7 @@ import app.mooncat.launcher.core.AppKey
 import app.mooncat.launcher.core.DailyText
 import app.mooncat.launcher.core.Focus
 import app.mooncat.launcher.core.FolderItem
+import app.mooncat.launcher.core.FolderOpenMode
 import app.mooncat.launcher.core.GestureAction
 import app.mooncat.launcher.core.HomeLayout
 import app.mooncat.launcher.core.Ids
@@ -171,7 +172,7 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
 
     fun openFolder(folder: FolderItem) {
         val open: () -> Unit = {
-            if (folder.openMode == app.mooncat.launcher.core.FolderOpenMode.INLINE) {
+            if (folder.openMode == FolderOpenMode.INLINE) {
                 if (folder.id in expandedFolders) expandedFolders.remove(folder.id) else expandedFolders.add(folder.id)
             } else {
                 dialogFolder = folder.id
