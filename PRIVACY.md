@@ -1,0 +1,5 @@
+# Privacidad · Privacy
+
+**Español.** Moon Cat Launcher no tiene permiso de Internet ni de ubicación. No usa cuentas, publicidad, analítica ni telemetría. Todo lo que guarda (inicio, carpetas, temas, notas, tareas y ajustes) está en un archivo privado de la app en tu teléfono, y las copias automáticas de Android están desactivadas. El respaldo cifrado solo se crea cuando tú lo pides y lo guardas donde elijas. Los contactos y los nombres de archivo solo se leen si activas esas búsquedas; nunca se lee el contenido de los archivos. Los widgets son de otras apps y funcionan con los permisos de esas apps.
+
+**English.** Moon Cat Launcher has no Internet or location permission. It uses no accounts, ads, analytics or telemetry. Everything it keeps (home, folders, themes, notes, tasks and settings) is in a private app file on your phone, and Android automatic backups are disabled. The encrypted backup is only created when you ask and saved where you choose. Contacts and file names are only read if you turn those searches on; file contents are never read. Widgets belong to other apps and run with those apps' permissions.

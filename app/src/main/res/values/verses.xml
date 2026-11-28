@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily verses: empty until the owner provides the texts. One <item> per verse.
+         While empty, home and About show no daily text, without errors. -->
+    <string-array name="mooncat_verses" translatable="false" />
+</resources>

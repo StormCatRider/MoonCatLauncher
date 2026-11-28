@@ -1,0 +1,25 @@
+# Versions match the ones the previous Moon Cat build used successfully in CI (Nov 2026).
+[versions]
+agp = "9.5.1"
+kotlin = "2.5.0-RC"
+core-ktx = "1.19.1"
+activity-compose = "1.13.0"
+fragment = "1.9.1"
+compose = "1.11.4"
+biometric = "1.4.0-alpha02"
+junit = "4.13.2"
+
+[libraries]
+core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
+fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose" }
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose" }
+compose-material = { group = "androidx.compose.material", name = "material", version.ref = "compose" }
+compose-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "compose" }
+biometric = { group = "androidx.biometric", name = "biometric-ktx", version.ref = "biometric" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

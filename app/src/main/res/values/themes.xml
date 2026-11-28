@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mooncat_night">#FF15182E</color>
+    <style name="Theme.MoonCat" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/mooncat_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:colorAccent">#FFC4B5FD</item>
+    </style>
+</resources>
