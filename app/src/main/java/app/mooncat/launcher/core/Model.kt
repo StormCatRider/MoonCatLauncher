@@ -83,6 +83,15 @@ data class Settings(
     // Wallpaper, fonts and dock
     val showWallpaper: Boolean = false,
     val wallpaperDim: Int = 30,
+    /** Zoom in percent (100 = fills the screen) and position from -100 to 100 on each axis. */
+    val wallpaperZoom: Int = 100,
+    val wallpaperX: Int = 0,
+    val wallpaperY: Int = 0,
+    /** The drawer shows the wallpaper (or theme background) instead of a solid panel; home stays hidden. */
+    val drawerSeeThrough: Boolean = false,
+    val drawerDim: Int = 45,
+    /** The widget page keeps the theme background even when the wallpaper is on. */
+    val widgetsThemeBackground: Boolean = false,
     val homeFont: FontChoice = FontChoice.SYSTEM,
     val drawerFont: FontChoice = FontChoice.SYSTEM,
     val showDock: Boolean = true,
@@ -120,6 +129,10 @@ data class Settings(
         pomodoroWork = pomodoroWork.coerceIn(POMODORO.first, POMODORO.last),
         pomodoroBreak = pomodoroBreak.coerceIn(POMODORO.first, POMODORO.last),
         wallpaperDim = wallpaperDim.coerceIn(WALLPAPER_DIM.first, WALLPAPER_DIM.last),
+        wallpaperZoom = wallpaperZoom.coerceIn(WALLPAPER_ZOOM.first, WALLPAPER_ZOOM.last),
+        wallpaperX = wallpaperX.coerceIn(WALLPAPER_POS.first, WALLPAPER_POS.last),
+        wallpaperY = wallpaperY.coerceIn(WALLPAPER_POS.first, WALLPAPER_POS.last),
+        drawerDim = drawerDim.coerceIn(WALLPAPER_DIM.first, WALLPAPER_DIM.last),
         dockIconSize = dockIconSize.coerceIn(DOCK_ICON.first, DOCK_ICON.last),
         shortcutApps = shortcutApps.filterKeys { it in ShortcutSlot.ALL },
     )
@@ -151,6 +164,12 @@ data class Settings(
         "shortcutApps" to shortcutApps,
         "showWallpaper" to showWallpaper,
         "wallpaperDim" to wallpaperDim,
+        "wallpaperZoom" to wallpaperZoom,
+        "wallpaperX" to wallpaperX,
+        "wallpaperY" to wallpaperY,
+        "drawerSeeThrough" to drawerSeeThrough,
+        "drawerDim" to drawerDim,
+        "widgetsThemeBackground" to widgetsThemeBackground,
         "homeFont" to homeFont.name,
         "drawerFont" to drawerFont.name,
         "showDock" to showDock,
@@ -182,6 +201,8 @@ data class Settings(
         val GRID_TEXT = 8..20
         val POMODORO = 1..120
         val WALLPAPER_DIM = 0..80
+        val WALLPAPER_ZOOM = 100..400
+        val WALLPAPER_POS = -100..100
         val DOCK_ICON = 28..72
 
         fun fromJson(m: Map<String, Any?>): Settings {
@@ -215,6 +236,12 @@ data class Settings(
                     .toMap(),
                 showWallpaper = m.bool("showWallpaper") ?: d.showWallpaper,
                 wallpaperDim = m.int("wallpaperDim") ?: d.wallpaperDim,
+                wallpaperZoom = m.int("wallpaperZoom") ?: d.wallpaperZoom,
+                wallpaperX = m.int("wallpaperX") ?: d.wallpaperX,
+                wallpaperY = m.int("wallpaperY") ?: d.wallpaperY,
+                drawerSeeThrough = m.bool("drawerSeeThrough") ?: d.drawerSeeThrough,
+                drawerDim = m.int("drawerDim") ?: d.drawerDim,
+                widgetsThemeBackground = m.bool("widgetsThemeBackground") ?: d.widgetsThemeBackground,
                 homeFont = enumOrNull<FontChoice>(m.str("homeFont")) ?: d.homeFont,
                 drawerFont = enumOrNull<FontChoice>(m.str("drawerFont")) ?: d.drawerFont,
                 showDock = m.bool("showDock") ?: d.showDock,

@@ -17,9 +17,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import app.mooncat.launcher.R
@@ -62,23 +59,27 @@ fun LauncherRoot(l: Launcher) {
         CompositionLocalProvider(LocalLauncher provides l) {
             val moon = LocalMoon.current
             Box(Modifier.fillMaxSize().background(if (wallpaper) Color(0xFF15182E) else moon.background)) {
-                if (wallpaper) {
-                    val img = wallpaperImage
-                    if (img != null) {
-                        Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3B2A6B), Color(0xFF15182E)))))
-                    }
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
-                }
+                if (wallpaper) SavedWallpaper(wallpaperImage, settings, settings.wallpaperDim)
                 HomeScreen(l)
+
+                // See-through drawer: a still background (wallpaper or theme color) that hides
+                // home; the drawer content slides in on top of it.
+                val seeThrough = settings.drawerSeeThrough
+                AnimatedVisibility(
+                    visible = seeThrough && l.screen == Screen.Drawer,
+                    enter = if (reduce) EnterTransition.None else fadeIn(),
+                    exit = if (reduce) ExitTransition.None else fadeOut(),
+                ) {
+                    if (wallpaper) SavedWallpaper(wallpaperImage, settings, settings.drawerDim)
+                    else Box(Modifier.fillMaxSize().background(moon.screen))
+                }
 
                 AnimatedVisibility(
                     visible = l.screen == Screen.Drawer,
                     enter = if (reduce) EnterTransition.None else slideInVertically { it / 3 } + fadeIn(),
                     exit = if (reduce) ExitTransition.None else slideOutVertically { it / 3 } + fadeOut(),
                 ) {
-                    DrawerScreen(l)
+                    DrawerScreen(l, seeThrough = seeThrough)
                 }
 
                 when (val s = l.screen) {

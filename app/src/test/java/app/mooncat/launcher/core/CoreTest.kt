@@ -248,7 +248,12 @@ class FeaturesTest {
             gestureTwoUp = GestureAction.OPEN_APP,
             shortcutApps = mapOf(ShortcutSlot.TWO_UP to "a/b#0", "bogus" to "a/b#0"),
             homeFont = FontChoice.LORA, wallpaperDim = 500, dockIconSize = 1, iconPack = "pack.x",
+            wallpaperZoom = 50, wallpaperX = 300, wallpaperY = -300, drawerSeeThrough = true, drawerDim = 99, widgetsThemeBackground = true,
         ).clamped()
+        assertEquals(100, s.wallpaperZoom)
+        assertEquals(100, s.wallpaperX)
+        assertEquals(-100, s.wallpaperY)
+        assertEquals(80, s.drawerDim)
         assertEquals(80, s.wallpaperDim)
         assertEquals(28, s.dockIconSize)
         assertEquals(setOf(ShortcutSlot.TWO_UP), s.shortcutApps.keys)

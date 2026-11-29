@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -190,6 +191,8 @@ fun HomeScreen(l: Launcher) {
         }
     }
 
+    val widgetsBackground = settings.widgetsThemeBackground && moon.overWallpaper
+    val widgetsColor = moon.screen
     val drag = remember { HomeDragState() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var pageMenu by remember { mutableStateOf<Int?>(null) }
@@ -201,6 +204,13 @@ fun HomeScreen(l: Launcher) {
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }
+            .drawBehind {
+                // Optional theme background for the widget page, fading in as it slides in.
+                if (widgetsBackground) {
+                    val f = (1f - abs(pager.currentPage + pager.currentPageOffsetFraction)).coerceIn(0f, 1f)
+                    if (f > 0f) drawRect(widgetsColor.copy(alpha = widgetsColor.alpha * f))
+                }
+            }
             .systemBarsPadding()
             .nestedScroll(gestures)
             .pointerInput(settings.gestureTwoUp, settings.gestureTwoDown) {

@@ -56,6 +56,7 @@ import app.mooncat.launcher.system.MoonAccessibilityService
 import app.mooncat.launcher.ui.AppIcon
 import app.mooncat.launcher.ui.AppPickerDialog
 import app.mooncat.launcher.ui.AppChooserDialog
+import app.mooncat.launcher.ui.WallpaperAdjustDialog
 import app.mooncat.launcher.ui.ChoiceDialog
 import app.mooncat.launcher.ui.ChoiceRow
 import app.mooncat.launcher.ui.ClickRow
@@ -131,6 +132,7 @@ private fun AppearanceSettings(l: Launcher) {
     val scope = rememberCoroutineScope()
     val wallpaperImage by l.wallpaper.image.collectAsState()
     val hasWallpaper = wallpaperImage != null
+    var adjustWallpaper by remember { mutableStateOf(false) }
     fun update(f: (Settings) -> Settings) = l.store.updateSettings(f)
     ScreenScaffold(l.string(R.string.settings_appearance), onBack = { l.back() }) {
         item { SectionHeader(l.string(R.string.settings_themes)) }
@@ -161,6 +163,12 @@ private fun AppearanceSettings(l: Launcher) {
                     enabled = !transparent,
                 ) { v -> update { it.copy(showWallpaper = v) } }
             }
+            item {
+                SwitchRow(l.string(R.string.wallpaper_widgets_theme), l.string(R.string.wallpaper_widgets_theme_summary), s.widgetsThemeBackground) { v ->
+                    update { it.copy(widgetsThemeBackground = v) }
+                }
+            }
+            item { ClickRow(l.string(R.string.wallpaper_adjust), l.string(R.string.wallpaper_adjust_summary, s.wallpaperZoom)) { adjustWallpaper = true } }
             item { ClickRow(l.string(R.string.wallpaper_remove)) { l.wallpaper.clear(); update { it.copy(showWallpaper = false) } } }
         }
         if ((s.showWallpaper && hasWallpaper) || transparent) {
@@ -215,6 +223,7 @@ private fun AppearanceSettings(l: Launcher) {
         item { SectionHeader(l.string(R.string.appearance_accessibility)) }
         item { SwitchRow(l.string(R.string.appearance_reduce_motion), l.string(R.string.appearance_reduce_motion_summary), s.reduceMotion) { v -> update { it.copy(reduceMotion = v) } } }
     }
+    if (adjustWallpaper) WallpaperAdjustDialog(l, wallpaperImage, onDismiss = { adjustWallpaper = false })
 }
 
 fun fontOptions(l: Launcher): List<Pair<FontChoice, String>> = listOf(
@@ -285,6 +294,10 @@ private fun DrawerSettings(l: Launcher) {
             ) { v -> update { it.copy(drawerView = v) } }
         }
         item { SwitchRow(l.string(R.string.drawer_auto_keyboard), checked = s.drawerAutoKeyboard) { v -> update { it.copy(drawerAutoKeyboard = v) } } }
+        item { SwitchRow(l.string(R.string.drawer_see_through), l.string(R.string.drawer_see_through_summary), s.drawerSeeThrough) { v -> update { it.copy(drawerSeeThrough = v) } } }
+        if (s.drawerSeeThrough) {
+            item { SliderRow(l.string(R.string.drawer_dim), s.drawerDim, Settings.WALLPAPER_DIM, label = { "$it %" }) { v -> update { it.copy(drawerDim = v) } } }
+        }
         item { SwitchRow(l.string(R.string.drawer_auto_open), l.string(R.string.drawer_auto_open_summary), s.drawerAutoOpen) { v -> update { it.copy(drawerAutoOpen = v) } } }
         item { SwitchRow(l.string(R.string.drawer_show_recents), l.string(R.string.drawer_show_recents_summary), s.showRecents) { v -> update { it.copy(showRecents = v) } } }
         item { ClickRow(l.string(R.string.drawer_clear_recents)) { l.store.clearRecents(); l.toast(R.string.done_cleared) } }

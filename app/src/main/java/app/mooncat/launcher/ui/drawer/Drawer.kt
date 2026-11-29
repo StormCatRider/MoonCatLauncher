@@ -84,6 +84,7 @@ import app.mooncat.launcher.ui.ChoiceDialog
 import app.mooncat.launcher.ui.Launcher
 import app.mooncat.launcher.ui.LocalMoon
 import app.mooncat.launcher.ui.LocalDrawerFont
+import app.mooncat.launcher.ui.homeShadow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
@@ -111,7 +112,7 @@ fun autoCategoryLabel(l: Launcher, key: String): String = l.string(
 )
 
 @Composable
-fun DrawerScreen(l: Launcher) {
+fun DrawerScreen(l: Launcher, seeThrough: Boolean = false) {
     val settings by l.store.settings.collectAsState()
     val allApps by l.apps.apps.collectAsState()
     val categories by l.store.categories.collectAsState()
@@ -180,11 +181,14 @@ fun DrawerScreen(l: Launcher) {
         }
     }
 
+    val drawerText = if (seeThrough) androidx.compose.material.LocalTextStyle.current.copy(shadow = moon.homeShadow())
+    else androidx.compose.material.LocalTextStyle.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material.LocalTextStyle provides drawerText) {
     Column(
         Modifier
             .fillMaxSize()
             .blockTouches()
-            .background(moon.screen)
+            .then(if (seeThrough) Modifier else Modifier.background(moon.screen))
             .systemBarsPadding()
             .imePadding(),
     ) {
@@ -276,6 +280,7 @@ fun DrawerScreen(l: Launcher) {
         }
     }
 
+    }
     if (categoryPicker) {
         val counts = visibleApps.groupingBy { CategoryOps.categoryOf(it.id, it.autoCategory, categories) }.eachCount()
         val options = buildList {
