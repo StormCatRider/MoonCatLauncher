@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import app.mooncat.launcher.R
@@ -34,18 +35,29 @@ fun LauncherRoot(l: Launcher) {
     val custom by l.store.customThemes.collectAsState()
     val theme = Themes.resolve(settings.themeId, custom)
     val reduce = settings.reduceMotion || l.systemAnimationsOff()
+    // A see-through theme always shows Android's wallpaper.
+    val wallpaper = settings.showWallpaper || theme.isTransparent
 
     val view = LocalView.current
-    LaunchedEffect(theme.isDark) {
+    LaunchedEffect(theme.isDark, wallpaper) {
         val controller = WindowCompat.getInsetsController(l.activity.window, view)
-        controller.isAppearanceLightStatusBars = !theme.isDark
-        controller.isAppearanceLightNavigationBars = !theme.isDark
+        val lightBars = !theme.isDark && !wallpaper
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
+        l.activity.showWallpaper(wallpaper, theme.background)
     }
 
-    MoonTheme(theme, reduce) {
+    MoonTheme(
+        theme, reduce,
+        overWallpaper = wallpaper,
+        iconPack = settings.iconPack,
+        homeFont = settings.homeFont,
+        drawerFont = settings.drawerFont,
+    ) {
         CompositionLocalProvider(LocalLauncher provides l) {
             val moon = LocalMoon.current
-            Box(Modifier.fillMaxSize().background(moon.background)) {
+            val homeBackground = if (wallpaper) Color.Black.copy(alpha = settings.wallpaperDim / 100f) else moon.background
+            Box(Modifier.fillMaxSize().background(homeBackground)) {
                 HomeScreen(l)
 
                 AnimatedVisibility(

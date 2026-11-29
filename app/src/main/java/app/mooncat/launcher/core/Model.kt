@@ -12,7 +12,22 @@ enum class FolderOpenMode { INLINE, POPUP, FULLSCREEN }
 
 enum class Align { START, CENTER, END }
 
-enum class GestureAction { NONE, DRAWER, NOTIFICATIONS, WIDGETS, PRODUCTIVITY, SEARCH, LOCK_SCREEN, SETTINGS }
+enum class GestureAction { NONE, DRAWER, NOTIFICATIONS, WIDGETS, PRODUCTIVITY, SEARCH, LOCK_SCREEN, SETTINGS, OPEN_APP }
+
+/** Fonts bundled with the app (OFL), plus the system font. */
+enum class FontChoice { SYSTEM, OUTFIT, WORK_SANS, LORA, YOUNG_SERIF, JURA, POIRET_ONE, JETBRAINS_MONO, PIXELIFY, BIG_SHOULDERS }
+
+/** Places that can open a chosen app. Keys of [Settings.shortcutApps]. */
+object ShortcutSlot {
+    const val UP = "up"
+    const val DOWN = "down"
+    const val DOUBLE_TAP = "doubleTap"
+    const val TWO_UP = "twoUp"
+    const val TWO_DOWN = "twoDown"
+    const val CLOCK = "clock"
+    const val DATE = "date"
+    val ALL = listOf(UP, DOWN, DOUBLE_TAP, TWO_UP, TWO_DOWN, CLOCK, DATE)
+}
 
 /** Identity of a launchable activity in a given user profile. */
 data class AppKey(val pkg: String, val cls: String, val user: Long = 0) {
@@ -61,6 +76,23 @@ data class Settings(
     val gestureUp: GestureAction = GestureAction.DRAWER,
     val gestureDown: GestureAction = GestureAction.NOTIFICATIONS,
     val gestureDoubleTap: GestureAction = GestureAction.NONE,
+    val gestureTwoUp: GestureAction = GestureAction.NONE,
+    val gestureTwoDown: GestureAction = GestureAction.NONE,
+    /** Slot (see [ShortcutSlot]) -> app id. Clock and date use it when set. */
+    val shortcutApps: Map<String, String> = emptyMap(),
+    // Wallpaper, fonts and dock
+    val showWallpaper: Boolean = false,
+    val wallpaperDim: Int = 30,
+    val homeFont: FontChoice = FontChoice.SYSTEM,
+    val drawerFont: FontChoice = FontChoice.SYSTEM,
+    val showDock: Boolean = true,
+    val dockIconSize: Int = 44,
+    val dockIconStyle: IconStyle = IconStyle.ORIGINAL,
+    // Drawer extras
+    val drawerAutoOpen: Boolean = true,
+    val showRecents: Boolean = true,
+    /** Package of the icon pack in use, or null for the apps' own icons. */
+    val iconPack: String? = null,
     // Accessibility
     val reduceMotion: Boolean = false,
     // Privacy
@@ -87,6 +119,9 @@ data class Settings(
         gridTextSize = gridTextSize.coerceIn(GRID_TEXT.first, GRID_TEXT.last),
         pomodoroWork = pomodoroWork.coerceIn(POMODORO.first, POMODORO.last),
         pomodoroBreak = pomodoroBreak.coerceIn(POMODORO.first, POMODORO.last),
+        wallpaperDim = wallpaperDim.coerceIn(WALLPAPER_DIM.first, WALLPAPER_DIM.last),
+        dockIconSize = dockIconSize.coerceIn(DOCK_ICON.first, DOCK_ICON.last),
+        shortcutApps = shortcutApps.filterKeys { it in ShortcutSlot.ALL },
     )
 
     fun toJson(): Map<String, Any?> = linkedMapOf(
@@ -111,6 +146,19 @@ data class Settings(
         "gestureUp" to gestureUp.name,
         "gestureDown" to gestureDown.name,
         "gestureDoubleTap" to gestureDoubleTap.name,
+        "gestureTwoUp" to gestureTwoUp.name,
+        "gestureTwoDown" to gestureTwoDown.name,
+        "shortcutApps" to shortcutApps,
+        "showWallpaper" to showWallpaper,
+        "wallpaperDim" to wallpaperDim,
+        "homeFont" to homeFont.name,
+        "drawerFont" to drawerFont.name,
+        "showDock" to showDock,
+        "dockIconSize" to dockIconSize,
+        "dockIconStyle" to dockIconStyle.name,
+        "drawerAutoOpen" to drawerAutoOpen,
+        "showRecents" to showRecents,
+        "iconPack" to iconPack,
         "reduceMotion" to reduceMotion,
         "settingsLocked" to settingsLocked,
         "hiddenApps" to hiddenApps.sorted(),
@@ -133,6 +181,8 @@ data class Settings(
         val GRID_ICON = 24..96
         val GRID_TEXT = 8..20
         val POMODORO = 1..120
+        val WALLPAPER_DIM = 0..80
+        val DOCK_ICON = 28..72
 
         fun fromJson(m: Map<String, Any?>): Settings {
             val d = Settings()
@@ -158,6 +208,21 @@ data class Settings(
                 gestureUp = enumOrNull<GestureAction>(m.str("gestureUp")) ?: d.gestureUp,
                 gestureDown = enumOrNull<GestureAction>(m.str("gestureDown")) ?: d.gestureDown,
                 gestureDoubleTap = enumOrNull<GestureAction>(m.str("gestureDoubleTap")) ?: d.gestureDoubleTap,
+                gestureTwoUp = enumOrNull<GestureAction>(m.str("gestureTwoUp")) ?: d.gestureTwoUp,
+                gestureTwoDown = enumOrNull<GestureAction>(m.str("gestureTwoDown")) ?: d.gestureTwoDown,
+                shortcutApps = (m.obj("shortcutApps") ?: emptyMap())
+                    .mapNotNull { (k, v) -> (v as? String)?.takeIf { AppKey.parse(it) != null }?.let { k to it } }
+                    .toMap(),
+                showWallpaper = m.bool("showWallpaper") ?: d.showWallpaper,
+                wallpaperDim = m.int("wallpaperDim") ?: d.wallpaperDim,
+                homeFont = enumOrNull<FontChoice>(m.str("homeFont")) ?: d.homeFont,
+                drawerFont = enumOrNull<FontChoice>(m.str("drawerFont")) ?: d.drawerFont,
+                showDock = m.bool("showDock") ?: d.showDock,
+                dockIconSize = m.int("dockIconSize") ?: d.dockIconSize,
+                dockIconStyle = enumOrNull<IconStyle>(m.str("dockIconStyle")) ?: d.dockIconStyle,
+                drawerAutoOpen = m.bool("drawerAutoOpen") ?: d.drawerAutoOpen,
+                showRecents = m.bool("showRecents") ?: d.showRecents,
+                iconPack = m.str("iconPack")?.takeIf { it.isNotBlank() },
                 reduceMotion = m.bool("reduceMotion") ?: d.reduceMotion,
                 settingsLocked = m.bool("settingsLocked") ?: d.settingsLocked,
                 hiddenApps = m.strList("hiddenApps").toSet(),
@@ -218,8 +283,11 @@ data class HomePage(
 data class HomeLayout(
     val pages: List<HomePage> = listOf(HomePage(id = "p1")),
     val homeTarget: Int = 0,
+    /** Bottom bar: icons only, same on every page. */
+    val dock: List<AppItem> = emptyList(),
 ) {
     companion object {
+        const val MAX_DOCK = 6
         const val WIDGETS_PAGE = -1
         const val MAX_PAGES = 12
         const val MAX_DEPTH = 8
@@ -239,6 +307,7 @@ object LayoutCodec {
                 "items" to p.items.map { encodeItem(it) },
             )
         },
+        "dock" to layout.dock.map { encodeItem(it) },
     )
 
     private fun encodeItem(item: HomeItem): Map<String, Any?> = when (item) {
@@ -272,9 +341,11 @@ object LayoutCodec {
         }
         val finalPages = pages.ifEmpty { listOf(HomePage(id = "p1")) }
         val target = m.int("homeTarget") ?: 0
+        val dock = m.objList("dock").map { decodeItem(it, 1) as? AppItem ?: throw IllegalArgumentException("dock item") }
         val layout = HomeLayout(
             pages = finalPages,
             homeTarget = if (target == HomeLayout.WIDGETS_PAGE || target in finalPages.indices) target else 0,
+            dock = dock,
         )
         LayoutOps.validate(layout)
         return layout

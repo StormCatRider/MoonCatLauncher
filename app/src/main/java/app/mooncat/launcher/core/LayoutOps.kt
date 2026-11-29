@@ -83,6 +83,8 @@ object LayoutOps {
             }
         }
         layout.pages.forEach { walk(it.items, 1) }
+        require(layout.dock.size <= HomeLayout.MAX_DOCK) { "dock full" }
+        layout.dock.forEach { require(ids.add(it.id)) { "duplicate id ${it.id}" } }
     }
 
     fun isValid(layout: HomeLayout): Boolean = runCatching { validate(layout) }.isSuccess
@@ -230,7 +232,7 @@ object LayoutOps {
             layout.homeTarget > index -> layout.homeTarget - 1
             else -> layout.homeTarget
         }
-        return HomeLayout(pages, target)
+        return layout.copy(pages = pages, homeTarget = target)
     }
 
     fun movePage(layout: HomeLayout, index: Int, delta: Int): HomeLayout? {
@@ -243,7 +245,7 @@ object LayoutOps {
             j -> index
             else -> layout.homeTarget
         }
-        return HomeLayout(pages, target)
+        return layout.copy(pages = pages, homeTarget = target)
     }
 
     fun updatePage(layout: HomeLayout, index: Int, transform: (HomePage) -> HomePage): HomeLayout? {
@@ -255,6 +257,35 @@ object LayoutOps {
 
     fun setHomeTarget(layout: HomeLayout, target: Int): HomeLayout? =
         if (target == HomeLayout.WIDGETS_PAGE || target in layout.pages.indices) layout.copy(homeTarget = target) else null
+
+    // -------------------------------------------------------------------- dock
+
+    fun dockAdd(layout: HomeLayout, item: AppItem): HomeLayout? {
+        if (layout.dock.size >= HomeLayout.MAX_DOCK || layout.dock.any { it.app == item.app }) return null
+        return layout.copy(dock = layout.dock + item).takeIf { isValid(it) }
+    }
+
+    fun dockRemove(layout: HomeLayout, id: String): HomeLayout? =
+        if (layout.dock.none { it.id == id }) null else layout.copy(dock = layout.dock.filterNot { it.id == id })
+
+    fun dockShift(layout: HomeLayout, id: String, delta: Int): HomeLayout? {
+        val i = layout.dock.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in layout.dock.indices) return null
+        val list = layout.dock.toMutableList()
+        val tmp = list[i]; list[i] = list[j]; list[j] = tmp
+        return layout.copy(dock = list)
+    }
+
+    /**
+     * Replaces the dock with [apps] (in that order, max [HomeLayout.MAX_DOCK]), keeping the
+     * existing entries for apps that stay so their ids do not change.
+     */
+    fun dockSet(layout: HomeLayout, apps: List<AppKey>, newId: () -> String): HomeLayout? {
+        val unique = apps.distinct().take(HomeLayout.MAX_DOCK)
+        val items = unique.map { key -> layout.dock.firstOrNull { it.app == key } ?: AppItem(newId(), key) }
+        return layout.copy(dock = items).takeIf { isValid(it) }
+    }
 
     // ---------------------------------------------------------------- helpers
 

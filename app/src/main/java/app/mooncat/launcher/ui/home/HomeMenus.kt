@@ -96,6 +96,7 @@ fun PageMenu(l: Launcher, index: Int, onDismiss: () -> Unit, onDialog: (HomeDial
             MenuEntry(l.string(R.string.home_add_apps)) { onDialog(HomeDialog.AddApps(LayoutOps.Target.PageEnd(index))) },
             MenuEntry(l.string(R.string.home_new_folder)) { onDialog(HomeDialog.NewFolder(LayoutOps.Target.PageEnd(index))) },
             MenuEntry(l.string(R.string.home_edit)) { l.homeEditMode = true },
+            MenuEntry(l.string(R.string.dock_choose)) { l.chooseDockApps = true },
             MenuEntry(l.string(R.string.home_page_icon_mode)) { onDialog(HomeDialog.PageIconMode(index)) },
             MenuEntry(l.string(R.string.home_rename_page)) { onDialog(HomeDialog.RenamePage(index)) },
             MenuEntry(l.string(R.string.settings_pages)) { l.openSettings(Route.PAGES) },
@@ -126,6 +127,7 @@ fun ItemMenu(l: Launcher, layout: HomeLayout, id: String, onDismiss: () -> Unit,
             if (parent != null) entries += MenuEntry(l.string(R.string.home_take_out)) {
                 l.layout { LayoutOps.move(it, id, LayoutOps.Target.After(parent.id)) }
             }
+            entries += MenuEntry(l.string(R.string.dock_add)) { l.addToDock(item.app.id) }
             entries += MenuEntry(l.string(R.string.home_edit)) { l.homeEditMode = true }
             entries += MenuEntry(l.string(R.string.home_remove)) { l.layout { LayoutOps.remove(it, id) } }
             if (entry != null) entries += MenuEntry(l.string(R.string.app_info)) { Actions.appInfo(l.activity, entry) }

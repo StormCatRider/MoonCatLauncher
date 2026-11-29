@@ -9,6 +9,7 @@ import app.mooncat.launcher.core.Json
 import app.mooncat.launcher.core.LayoutCodec
 import app.mooncat.launcher.core.Note
 import app.mooncat.launcher.core.PomodoroState
+import app.mooncat.launcher.core.Recents
 import app.mooncat.launcher.core.Settings
 import app.mooncat.launcher.core.TaskItem
 import app.mooncat.launcher.core.ThemeSpec
@@ -36,6 +37,7 @@ class Store(context: Context) {
     private val _widgets = MutableStateFlow<List<WidgetEntry>>(emptyList())
     private val _fileRoots = MutableStateFlow<List<String>>(emptyList())
     private val _verses = MutableStateFlow<List<String>>(emptyList())
+    private val _recents = MutableStateFlow<List<String>>(emptyList())
 
     val settings: StateFlow<Settings> = _settings
     val layout: StateFlow<HomeLayout> = _layout
@@ -48,6 +50,8 @@ class Store(context: Context) {
     val widgets: StateFlow<List<WidgetEntry>> = _widgets
     val fileRoots: StateFlow<List<String>> = _fileRoots
     val importedVerses: StateFlow<List<String>> = _verses
+    /** Apps recently opened from Moon Cat. Kept on the phone only, not in backups. */
+    val recents: StateFlow<List<String>> = _recents
 
     init { reload() }
 
@@ -63,6 +67,7 @@ class Store(context: Context) {
         _widgets.value = read(K_WIDGETS) { DataCodec.widgetsFromJson(Json.parse(it) as List<Any?>) } ?: emptyList()
         _fileRoots.value = read(K_FILES) { (Json.parse(it) as List<Any?>).filterIsInstance<String>().take(5) } ?: emptyList()
         _verses.value = read(K_VERSES) { (Json.parse(it) as List<Any?>).filterIsInstance<String>() } ?: emptyList()
+        _recents.value = read(K_RECENTS) { (Json.parse(it) as List<Any?>).filterIsInstance<String>().take(Recents.MAX) } ?: emptyList()
     }
 
     /** Invalid stored data is discarded on read instead of crashing the launcher. */
@@ -104,6 +109,8 @@ class Store(context: Context) {
     fun setWidgets(w: List<WidgetEntry>) { _widgets.value = w; write(K_WIDGETS, DataCodec.widgetsToJson(w)) }
     fun setFileRoots(r: List<String>) { _fileRoots.value = r.take(5); write(K_FILES, r.take(5)) }
     fun setImportedVerses(v: List<String>) { _verses.value = v; write(K_VERSES, v) }
+    fun pushRecent(appId: String) { val r = Recents.push(_recents.value, appId); _recents.value = r; write(K_RECENTS, r) }
+    fun clearRecents() { _recents.value = emptyList(); write(K_RECENTS, emptyList<String>()) }
 
     // ------------------------------------------------------------------ backup
 
@@ -160,6 +167,7 @@ class Store(context: Context) {
         const val K_WIDGETS = "widgets"
         const val K_FILES = "files"
         const val K_VERSES = "verses"
+        const val K_RECENTS = "recents"
         val BACKUP_KEYS = listOf(K_SETTINGS, K_LAYOUT, K_THEMES, K_NOTES, K_TASKS, K_CATEGORIES, K_FOCUS, K_POMODORO, K_VERSES)
     }
 }

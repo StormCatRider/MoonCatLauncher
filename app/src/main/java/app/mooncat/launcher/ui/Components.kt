@@ -92,16 +92,17 @@ fun AppIcon(entry: AppEntry, style: IconStyle, size: Dp, modifier: Modifier = Mo
     val moon = LocalMoon.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(8)
     val wantThemed = style == IconStyle.THEMED
-    var image by remember(entry.id, px, wantThemed) {
+    val pack = LocalIconPack.current
+    var image by remember(entry.id, px, wantThemed, pack) {
         mutableStateOf<Pair<ImageBitmap, Boolean>?>(
-            launcher.icons.cached(entry, px, wantThemed)?.let { it to wantThemed }
-                ?: launcher.icons.cached(entry, px, false)?.takeIf { !wantThemed }?.let { it to false }
+            launcher.icons.cached(entry, px, wantThemed)?.takeIf { wantThemed }?.let { it to true }
+                ?: launcher.icons.cached(entry, px, false, pack)?.takeIf { !wantThemed }?.let { it to false }
         )
     }
-    LaunchedEffect(entry.id, px, wantThemed) {
+    LaunchedEffect(entry.id, px, wantThemed, pack) {
         if (image == null) {
             val themed = if (wantThemed) launcher.icons.load(entry, px, true) else null
-            image = if (themed != null) themed to true else launcher.icons.load(entry, px, false)?.let { it to false }
+            image = if (themed != null) themed to true else launcher.icons.load(entry, px, false, pack)?.let { it to false }
         }
     }
     val current = image
@@ -143,7 +144,7 @@ fun ScreenScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     val moon = LocalMoon.current
-    Column(Modifier.fillMaxSize().blockTouches().background(moon.background).systemBarsPadding()) {
+    Column(Modifier.fillMaxSize().blockTouches().background(moon.screen).systemBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -311,14 +312,14 @@ fun MoonDialog(onDismiss: () -> Unit, fullScreen: Boolean = false, content: @Com
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             if (fullScreen) {
-                Modifier.fillMaxSize().background(moon.background).systemBarsPadding()
+                Modifier.fillMaxSize().background(moon.screen).systemBarsPadding()
             } else {
                 Modifier
                     .padding(24.dp)
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(moon.surface)
+                    .background(moon.panel)
                     .padding(vertical = 12.dp)
             },
             content = content,
@@ -386,7 +387,7 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onDismiss: 
     val moon = LocalMoon.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        backgroundColor = moon.surface,
+        backgroundColor = moon.panel,
         contentColor = moon.text,
         title = { Text(title) },
         text = { Text(text) },
@@ -495,4 +496,34 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
+}
+
+/** Pick one app from a searchable list. */
+@Composable
+fun AppChooserDialog(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (AppEntry) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val launcher = LocalLauncher.current
+    val moon = LocalMoon.current
+    val filtered = remember(query, apps) { app.mooncat.launcher.core.SearchText.filter(apps, query) { launcher.labelOf(it) } }
+    MoonDialog(onDismiss, fullScreen = true) {
+        DialogTitle(title)
+        MoonTextField(query, { query = it }, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), label = stringResource(R.string.search_hint))
+        LazyColumn(Modifier.weight(1f)) {
+            items(filtered, key = { it.id }) { entry ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable(role = Role.Button) { onPick(entry) }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(entry, IconStyle.ORIGINAL, 32.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text(launcher.labelOf(entry), color = moon.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        DialogButtons(onDismiss = onDismiss)
+    }
 }

@@ -120,21 +120,24 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
 }
 
 /** Loads and caches icons off the main thread. */
-class IconLoader(private val context: Context) {
+class IconLoader(private val context: Context, private val packs: IconPacks) {
 
     private val cache = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
 
-    fun cached(entry: AppEntry, sizePx: Int, themed: Boolean): ImageBitmap? = cache.get(cacheKey(entry, sizePx, themed))
+    fun cached(entry: AppEntry, sizePx: Int, themed: Boolean, pack: String? = null): ImageBitmap? =
+        cache.get(cacheKey(entry, sizePx, themed, pack))
 
-    suspend fun load(entry: AppEntry, sizePx: Int, themed: Boolean): ImageBitmap? {
-        val key = cacheKey(entry, sizePx, themed)
+    /** [pack]: icon pack package; ignored for themed icons, which use Android's monochrome layer. */
+    suspend fun load(entry: AppEntry, sizePx: Int, themed: Boolean, pack: String? = null): ImageBitmap? {
+        val key = cacheKey(entry, sizePx, themed, pack)
         cache.get(key)?.let { return it }
         val bitmap = withContext(Dispatchers.IO) {
             runCatching {
                 val density = context.resources.displayMetrics.densityDpi
-                val drawable = entry.info.getBadgedIcon(density)
+                val fromPack = if (!themed && pack != null) packs.drawable(pack, "${entry.key.pkg}/${entry.key.cls}", density) else null
+                val drawable = fromPack ?: entry.info.getBadgedIcon(density)
                 if (themed) monochrome(drawable, sizePx) else drawable.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             }.getOrNull()
         } ?: return null
@@ -161,7 +164,10 @@ class IconLoader(private val context: Context) {
         return bitmap
     }
 
-    private fun cacheKey(entry: AppEntry, sizePx: Int, themed: Boolean) = "${entry.id}|$sizePx|$themed"
+    private fun cacheKey(entry: AppEntry, sizePx: Int, themed: Boolean, pack: String?) = "${entry.id}|$sizePx|$themed|${pack ?: ""}"
 
-    fun clear() = cache.evictAll()
+    fun clear() {
+        cache.evictAll()
+        packs.clear()
+    }
 }

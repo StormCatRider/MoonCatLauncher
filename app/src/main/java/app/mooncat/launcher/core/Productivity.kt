@@ -194,3 +194,42 @@ object DailyText {
 object Ids {
     fun new(prefix: String = "i"): String = prefix + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
 }
+
+/** Apps recently opened from Moon Cat, newest first. Stored only on the phone. */
+object Recents {
+    const val MAX = 12
+
+    fun push(list: List<String>, appId: String, max: Int = MAX): List<String> =
+        (listOf(appId) + list.filterNot { it == appId }).take(max)
+}
+
+/** Icon pack appfilter.xml helpers (ADW / Nova format). */
+object IconPackFilter {
+    /**
+     * "ComponentInfo{com.app/com.app.Main}" -> "com.app/com.app.Main".
+     * A class starting with "." is relative to the package.
+     */
+    fun component(raw: String?): String? {
+        val s = raw?.trim() ?: return null
+        if (!s.startsWith("ComponentInfo{") || !s.endsWith("}")) return null
+        val inner = s.substring("ComponentInfo{".length, s.length - 1)
+        val slash = inner.indexOf('/')
+        if (slash <= 0 || slash == inner.lastIndex) return null
+        val pkg = inner.substring(0, slash).trim()
+        var cls = inner.substring(slash + 1).trim()
+        if (cls.startsWith(".")) cls = pkg + cls
+        if (pkg.isEmpty() || cls.isEmpty()) return null
+        return "$pkg/$cls"
+    }
+
+    /** Builds component -> drawable name from (component, drawable) attribute pairs. */
+    fun build(entries: Sequence<Pair<String?, String?>>): Map<String, String> {
+        val out = HashMap<String, String>()
+        for ((c, d) in entries) {
+            val key = component(c) ?: continue
+            val name = d?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            out.putIfAbsent(key, name)
+        }
+        return out
+    }
+}

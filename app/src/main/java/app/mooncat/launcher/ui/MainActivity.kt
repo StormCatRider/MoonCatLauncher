@@ -2,8 +2,11 @@ package app.mooncat.launcher.ui
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -68,6 +71,17 @@ class MainActivity : FragmentActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         launcher.widgets.onActivityResult(this, requestCode, resultCode)
+    }
+
+    /** Shows Android's wallpaper behind the launcher, or a solid window color. */
+    fun showWallpaper(show: Boolean, color: Int) {
+        if (show) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(color or 0xFF000000.toInt()))
+        }
     }
 
     fun createDocument(name: String, json: Boolean, onResult: (Uri?) -> Unit) {

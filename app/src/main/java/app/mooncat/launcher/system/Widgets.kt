@@ -8,6 +8,9 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
 import android.os.Process
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import android.os.UserManager
 import app.mooncat.launcher.core.WidgetEntry
 import app.mooncat.launcher.data.Store
@@ -27,7 +30,8 @@ class WidgetController(private val context: Context, private val store: Store) {
     fun start() = runCatching { host.startListening() }
     fun stop() = runCatching { host.stopListening() }
 
-    data class Provider(val info: AppWidgetProviderInfo, val label: String, val appLabel: String)
+    /** [cellsWide] x [cellsHigh]: approximate size in home-screen cells. */
+    data class Provider(val info: AppWidgetProviderInfo, val label: String, val appLabel: String, val cellsWide: Int, val cellsHigh: Int)
 
     fun providers(): List<Provider> {
         val users = context.getSystemService(UserManager::class.java)?.userProfiles ?: listOf(Process.myUserHandle())
@@ -37,9 +41,23 @@ class WidgetController(private val context: Context, private val store: Store) {
         }.map { info ->
             val app = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(info.provider.packageName, 0)).toString() }
                 .getOrDefault(info.provider.packageName)
-            Provider(info, info.loadLabel(pm) ?: app, app)
+            val density = context.resources.displayMetrics.density
+            Provider(info, info.loadLabel(pm) ?: app, app, cells(info.minWidth / density), cells(info.minHeight / density))
         }.sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
     }
+
+    /** Android's classic formula: cells = ceil((dp + 30) / 70). */
+    private fun cells(dp: Float): Int = kotlin.math.ceil((dp + 30f) / 70f).toInt().coerceIn(1, 8)
+
+    /** Preview image scaled to fit, or the widget icon. Call off the main thread. */
+    fun preview(info: AppWidgetProviderInfo, maxW: Int, maxH: Int): ImageBitmap? = runCatching {
+        val dpi = context.resources.displayMetrics.densityDpi
+        val drawable = info.loadPreviewImage(context, dpi) ?: info.loadIcon(context, dpi) ?: return@runCatching null
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: maxH
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: maxH
+        val scale = minOf(maxW.toFloat() / w, maxH.toFloat() / h, 1f)
+        drawable.toBitmap((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1)).asImageBitmap()
+    }.getOrNull()
 
     /** Starts adding a widget. Returns true when it was added immediately. */
     fun add(activity: Activity, info: AppWidgetProviderInfo): Boolean {

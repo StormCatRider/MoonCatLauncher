@@ -23,6 +23,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,12 +47,17 @@ import app.mooncat.launcher.core.IconStyle
 import app.mooncat.launcher.core.Ids
 import app.mooncat.launcher.core.LayoutOps
 import app.mooncat.launcher.core.Settings
+import app.mooncat.launcher.core.ShortcutSlot
+import app.mooncat.launcher.core.FontChoice
+import app.mooncat.launcher.system.Actions.WallpaperTarget
 import app.mooncat.launcher.core.Themes
 import app.mooncat.launcher.system.Actions
 import app.mooncat.launcher.system.Auth
 import app.mooncat.launcher.system.MoonAccessibilityService
 import app.mooncat.launcher.ui.AppIcon
 import app.mooncat.launcher.ui.AppPickerDialog
+import app.mooncat.launcher.ui.AppChooserDialog
+import app.mooncat.launcher.ui.ChoiceDialog
 import app.mooncat.launcher.ui.ChoiceRow
 import app.mooncat.launcher.ui.ClickRow
 import app.mooncat.launcher.ui.ConfirmDialog
@@ -120,10 +129,39 @@ private fun AppearanceSettings(l: Launcher) {
     val s by l.store.settings.collectAsState()
     val custom by l.store.customThemes.collectAsState()
     val imported by l.store.importedVerses.collectAsState()
+    val scope = rememberCoroutineScope()
+    var pickWallpaper by remember { mutableStateOf(false) }
     fun update(f: (Settings) -> Settings) = l.store.updateSettings(f)
     ScreenScaffold(l.string(R.string.settings_appearance), onBack = { l.back() }) {
         item { SectionHeader(l.string(R.string.settings_themes)) }
         item { ClickRow(l.string(R.string.settings_theme_current), trailing = themeName(l, Themes.resolve(s.themeId, custom))) { l.go(Route.THEMES) } }
+
+        item { SectionHeader(l.string(R.string.wallpaper_title)) }
+        val transparent = Themes.resolve(s.themeId, custom).isTransparent
+        item {
+            SwitchRow(
+                l.string(R.string.wallpaper_show),
+                l.string(if (transparent) R.string.wallpaper_show_forced else R.string.wallpaper_show_summary),
+                s.showWallpaper || transparent,
+                enabled = !transparent,
+            ) { v -> update { it.copy(showWallpaper = v) } }
+        }
+        if (s.showWallpaper || transparent) {
+            item { SliderRow(l.string(R.string.wallpaper_dim), s.wallpaperDim, Settings.WALLPAPER_DIM, label = { "$it %" }) { v -> update { it.copy(wallpaperDim = v) } } }
+        }
+        item { ClickRow(l.string(R.string.wallpaper_pick), l.string(R.string.wallpaper_pick_summary)) { pickWallpaper = true } }
+        item { ClickRow(l.string(R.string.wallpaper_system_picker)) { Actions.openWallpaperPicker(l.activity) } }
+
+        item { SectionHeader(l.string(R.string.fonts_title)) }
+        item { ChoiceRow(l.string(R.string.fonts_home), fontOptions(l), s.homeFont) { f -> update { it.copy(homeFont = f) } } }
+        item { ChoiceRow(l.string(R.string.fonts_drawer), fontOptions(l), s.drawerFont) { f -> update { it.copy(drawerFont = f) } } }
+        item { FontPreview(l, s.homeFont) }
+
+        item { SectionHeader(l.string(R.string.dock_title)) }
+        item { SwitchRow(l.string(R.string.dock_show), l.string(R.string.dock_show_summary), s.showDock) { v -> update { it.copy(showDock = v) } } }
+        item { ClickRow(l.string(R.string.dock_choose), l.string(R.string.dock_count, l.store.layout.value.dock.size, HomeLayout.MAX_DOCK)) { l.closeAll(); l.chooseDockApps = true } }
+        item { SliderRow(l.string(R.string.drawer_icon_size), s.dockIconSize, Settings.DOCK_ICON, label = { "$it dp" }) { v -> update { it.copy(dockIconSize = v) } } }
+        item { ChoiceRow(l.string(R.string.drawer_icon_style), iconStyleOptions(l), s.dockIconStyle) { v -> update { it.copy(dockIconStyle = v) } } }
 
         item { SectionHeader(l.string(R.string.appearance_home)) }
         item { InfoText(l.string(R.string.appearance_home_modes_info)) }
@@ -162,12 +200,85 @@ private fun AppearanceSettings(l: Launcher) {
         item { SectionHeader(l.string(R.string.appearance_accessibility)) }
         item { SwitchRow(l.string(R.string.appearance_reduce_motion), l.string(R.string.appearance_reduce_motion_summary), s.reduceMotion) { v -> update { it.copy(reduceMotion = v) } } }
     }
+    WallpaperDialogs(l, pickWallpaper, onClose = { pickWallpaper = false }, scope = scope)
+}
+
+@Composable
+private fun WallpaperDialogs(l: Launcher, open: Boolean, onClose: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
+    if (!open) return
+    ChoiceDialog(
+        l.string(R.string.wallpaper_pick),
+        listOf(
+            WallpaperTarget.HOME to l.string(R.string.wallpaper_target_home),
+            WallpaperTarget.LOCK to l.string(R.string.wallpaper_target_lock),
+            WallpaperTarget.BOTH to l.string(R.string.wallpaper_target_both),
+        ),
+        null,
+        onDismiss = onClose,
+    ) { target ->
+        onClose()
+        l.openDocument(arrayOf("image/*")) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { Actions.setWallpaper(l.activity, uri, target) }
+                    if (ok) {
+                        l.store.updateSettings { it.copy(showWallpaper = true) }
+                        l.toast(R.string.wallpaper_done)
+                    } else l.toast(R.string.wallpaper_error)
+                }
+            }
+        }
+    }
+}
+
+fun fontOptions(l: Launcher): List<Pair<FontChoice, String>> = listOf(
+    FontChoice.SYSTEM to l.string(R.string.font_system),
+    FontChoice.OUTFIT to "Outfit",
+    FontChoice.WORK_SANS to "Work Sans",
+    FontChoice.LORA to "Lora",
+    FontChoice.YOUNG_SERIF to "Young Serif",
+    FontChoice.JURA to "Jura",
+    FontChoice.POIRET_ONE to "Poiret One",
+    FontChoice.JETBRAINS_MONO to "JetBrains Mono",
+    FontChoice.PIXELIFY to "Pixelify Sans",
+    FontChoice.BIG_SHOULDERS to "Big Shoulders",
+)
+
+fun iconStyleOptions(l: Launcher) = listOf(
+    IconStyle.ORIGINAL to l.string(R.string.style_original),
+    IconStyle.MONO to l.string(R.string.style_mono),
+    IconStyle.THEMED to l.string(R.string.style_themed),
+    IconStyle.CIRCLE to l.string(R.string.style_circle),
+)
+
+@Composable
+private fun FontPreview(l: Launcher, choice: FontChoice) {
+    val moon = LocalMoon.current
+    Column(
+        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(moon.surface).padding(14.dp),
+    ) {
+        Text("21:30", color = moon.text, fontSize = 30.sp, fontFamily = app.mooncat.launcher.ui.fontFamily(choice))
+        Text(l.string(R.string.fonts_sample), color = moon.textMuted, fontSize = 16.sp, fontFamily = app.mooncat.launcher.ui.fontFamily(choice))
+    }
 }
 
 fun themeName(l: Launcher, t: app.mooncat.launcher.core.ThemeSpec): String = when (t.id) {
     Themes.LUNAR_ID -> l.string(R.string.theme_lunar)
     Themes.LIGHT_ID -> l.string(R.string.theme_light)
     Themes.AMOLED_ID -> l.string(R.string.theme_amoled)
+    "midnight" -> l.string(R.string.theme_midnight)
+    "forest" -> l.string(R.string.theme_forest)
+    "wine" -> l.string(R.string.theme_wine)
+    "graphite" -> l.string(R.string.theme_graphite)
+    "sand" -> l.string(R.string.theme_sand)
+    "lavender" -> l.string(R.string.theme_lavender)
+    "mint" -> l.string(R.string.theme_mint)
+    "paper" -> l.string(R.string.theme_paper)
+    "sunset" -> l.string(R.string.theme_sunset)
+    "ocean" -> l.string(R.string.theme_ocean)
+    "neon" -> l.string(R.string.theme_neon)
+    "sakura" -> l.string(R.string.theme_sakura)
+    "transparent" -> l.string(R.string.theme_transparent)
     else -> t.name
 }
 
@@ -178,12 +289,7 @@ private fun DrawerSettings(l: Launcher) {
     val s by l.store.settings.collectAsState()
     val apps by l.apps.apps.collectAsState()
     fun update(f: (Settings) -> Settings) = l.store.updateSettings(f)
-    val styles = listOf(
-        IconStyle.ORIGINAL to l.string(R.string.style_original),
-        IconStyle.MONO to l.string(R.string.style_mono),
-        IconStyle.THEMED to l.string(R.string.style_themed),
-        IconStyle.CIRCLE to l.string(R.string.style_circle),
-    )
+    val styles = iconStyleOptions(l)
     ScreenScaffold(l.string(R.string.settings_drawer), onBack = { l.back() }) {
         item {
             ChoiceRow(
@@ -193,6 +299,18 @@ private fun DrawerSettings(l: Launcher) {
             ) { v -> update { it.copy(drawerView = v) } }
         }
         item { SwitchRow(l.string(R.string.drawer_auto_keyboard), checked = s.drawerAutoKeyboard) { v -> update { it.copy(drawerAutoKeyboard = v) } } }
+        item { SwitchRow(l.string(R.string.drawer_auto_open), l.string(R.string.drawer_auto_open_summary), s.drawerAutoOpen) { v -> update { it.copy(drawerAutoOpen = v) } } }
+        item { SwitchRow(l.string(R.string.drawer_show_recents), l.string(R.string.drawer_show_recents_summary), s.showRecents) { v -> update { it.copy(showRecents = v) } } }
+        item { ClickRow(l.string(R.string.drawer_clear_recents)) { l.store.clearRecents(); l.toast(R.string.done_cleared) } }
+        item {
+            val packs = remember { l.app.iconPacks.installed() }
+            val options = listOf<Pair<String?, String>>(null to l.string(R.string.icon_pack_none)) + packs.map { it.pkg to it.label }
+            ChoiceRow(l.string(R.string.icon_pack), options, s.iconPack) { pkg ->
+                l.icons.clear()
+                update { it.copy(iconPack = pkg) }
+            }
+        }
+        item { InfoText(l.string(if (remember { l.app.iconPacks.installed() }.isEmpty()) R.string.icon_pack_none_installed else R.string.icon_pack_info)) }
         item { ClickRow(l.string(R.string.categories_manage)) { l.go(Route.CATEGORIES) } }
 
         item { SectionHeader(l.string(R.string.drawer_section_grid)) }
@@ -294,8 +412,12 @@ private fun PagesSettings(l: Launcher) {
 @Composable
 private fun GestureSettings(l: Launcher) {
     val s by l.store.settings.collectAsState()
+    val apps by l.apps.apps.collectAsState()
+    // Slot whose app is being chosen, and the gesture setter to apply once chosen.
+    var choosing by remember { mutableStateOf<String?>(null) }
     val options = listOf(
         GestureAction.NONE to l.string(R.string.gesture_none),
+        GestureAction.OPEN_APP to l.string(R.string.gesture_open_app),
         GestureAction.DRAWER to l.string(R.string.gesture_drawer),
         GestureAction.NOTIFICATIONS to l.string(R.string.gesture_notifications),
         GestureAction.WIDGETS to l.string(R.string.gesture_widgets),
@@ -304,12 +426,107 @@ private fun GestureSettings(l: Launcher) {
         GestureAction.LOCK_SCREEN to l.string(R.string.gesture_lock),
         GestureAction.SETTINGS to l.string(R.string.gesture_settings),
     )
+    fun appName(slot: String): String? = s.shortcutApps[slot]?.let { id -> apps.firstOrNull { it.id == id }?.let { l.labelOf(it) } }
+    fun setGesture(slot: String, a: GestureAction) = l.store.updateSettings {
+        when (slot) {
+            ShortcutSlot.UP -> it.copy(gestureUp = a)
+            ShortcutSlot.DOWN -> it.copy(gestureDown = a)
+            ShortcutSlot.DOUBLE_TAP -> it.copy(gestureDoubleTap = a)
+            ShortcutSlot.TWO_UP -> it.copy(gestureTwoUp = a)
+            ShortcutSlot.TWO_DOWN -> it.copy(gestureTwoDown = a)
+            else -> it
+        }
+    }
+
+    val pick: (String, GestureAction) -> Unit = { slot, a ->
+        if (a == GestureAction.OPEN_APP) {
+            choosing = slot
+        } else {
+            setGesture(slot, a)
+        }
+    }
+
     ScreenScaffold(l.string(R.string.settings_gestures), onBack = { l.back() }) {
-        item { ChoiceRow(l.string(R.string.gesture_swipe_up), options, s.gestureUp) { a -> l.store.updateSettings { it.copy(gestureUp = a) } } }
-        item { ChoiceRow(l.string(R.string.gesture_swipe_down), options, s.gestureDown) { a -> l.store.updateSettings { it.copy(gestureDown = a) } } }
-        item { ChoiceRow(l.string(R.string.gesture_double_tap), options, s.gestureDoubleTap) { a -> l.store.updateSettings { it.copy(gestureDoubleTap = a) } } }
+        item { SectionHeader(l.string(R.string.gesture_section_one)) }
+        item { GestureRow(l, R.string.gesture_swipe_up, s.gestureUp, appName(ShortcutSlot.UP), options) { a -> pick(ShortcutSlot.UP, a) } }
+        item { GestureRow(l, R.string.gesture_swipe_down, s.gestureDown, appName(ShortcutSlot.DOWN), options) { a -> pick(ShortcutSlot.DOWN, a) } }
+        item { GestureRow(l, R.string.gesture_double_tap, s.gestureDoubleTap, appName(ShortcutSlot.DOUBLE_TAP), options) { a -> pick(ShortcutSlot.DOUBLE_TAP, a) } }
+        item { SectionHeader(l.string(R.string.gesture_section_two)) }
+        item { GestureRow(l, R.string.gesture_two_up, s.gestureTwoUp, appName(ShortcutSlot.TWO_UP), options) { a -> pick(ShortcutSlot.TWO_UP, a) } }
+        item { GestureRow(l, R.string.gesture_two_down, s.gestureTwoDown, appName(ShortcutSlot.TWO_DOWN), options) { a -> pick(ShortcutSlot.TWO_DOWN, a) } }
+        item { SectionHeader(l.string(R.string.gesture_section_taps)) }
+        item {
+            TapRow(l, R.string.gesture_clock_tap, appName(ShortcutSlot.CLOCK), R.string.gesture_clock_default) { custom ->
+                if (custom) {
+                    choosing = ShortcutSlot.CLOCK
+                } else {
+                    l.store.updateSettings { it.copy(shortcutApps = it.shortcutApps - ShortcutSlot.CLOCK) }
+                }
+            }
+        }
+        item {
+            TapRow(l, R.string.gesture_date_tap, appName(ShortcutSlot.DATE), R.string.gesture_date_default) { custom ->
+                if (custom) {
+                    choosing = ShortcutSlot.DATE
+                } else {
+                    l.store.updateSettings { it.copy(shortcutApps = it.shortcutApps - ShortcutSlot.DATE) }
+                }
+            }
+        }
         item { InfoText(l.string(R.string.gesture_info)) }
         if (!MoonAccessibilityService.isEnabled) item { InfoText(l.string(R.string.lock_needs_accessibility)) }
+    }
+
+    choosing?.let { slot ->
+        AppChooserDialog(
+            l.string(R.string.gesture_choose_app),
+            apps.filter { it.id !in s.hiddenApps },
+            onDismiss = { choosing = null },
+        ) { entry ->
+            choosing = null
+            l.store.updateSettings { it.copy(shortcutApps = it.shortcutApps + (slot to entry.id)) }
+            if (slot != ShortcutSlot.CLOCK && slot != ShortcutSlot.DATE) setGesture(slot, GestureAction.OPEN_APP)
+        }
+    }
+}
+
+@Composable
+private fun GestureRow(
+    l: Launcher,
+    title: Int,
+    current: GestureAction,
+    appName: String?,
+    options: List<Pair<GestureAction, String>>,
+    onPick: (GestureAction) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = if (current == GestureAction.OPEN_APP) {
+        appName?.let { l.string(R.string.gesture_opens, it) } ?: l.string(R.string.gesture_open_app)
+    } else options.firstOrNull { it.first == current }?.second ?: ""
+    ClickRow(l.string(title), trailing = label) { open = true }
+    if (open) {
+        ChoiceDialog(l.string(title), options, current, onDismiss = { open = false }) { a ->
+            open = false
+            onPick(a)
+        }
+    }
+}
+
+/** Clock and date: their default app, or one you choose. */
+@Composable
+private fun TapRow(l: Launcher, title: Int, appName: String?, defaultLabel: Int, onPick: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ClickRow(l.string(title), trailing = appName ?: l.string(defaultLabel)) { open = true }
+    if (open) {
+        ChoiceDialog(
+            l.string(title),
+            listOf(false to l.string(defaultLabel), true to l.string(R.string.gesture_open_app)),
+            appName != null,
+            onDismiss = { open = false },
+        ) { custom ->
+            open = false
+            onPick(custom)
+        }
     }
 }
 

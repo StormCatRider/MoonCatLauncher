@@ -23,6 +23,9 @@ data class ThemeSpec(
         "divider" to divider,
     )
 
+    /** A see-through background shows the wallpaper. */
+    val isTransparent: Boolean get() = (background ushr 24) < 0xFF
+
     fun withColor(key: String, value: Int): ThemeSpec = when (key) {
         "background" -> copy(background = value)
         "surface" -> copy(surface = value)
@@ -68,7 +71,29 @@ object Themes {
         accent = argb("#FFC4B5FD"), onAccent = argb("#FF000000"),
         divider = argb("#FF1C1B29"), isDark = true,
     )
-    val PRESETS = listOf(LUNAR, LIGHT, AMOLED)
+
+    private fun preset(id: String, name: String, bg: String, surface: String, text: String, muted: String, accent: String, onAccent: String, divider: String, dark: Boolean) =
+        ThemeSpec(id, name, argb(bg), argb(surface), argb(text), argb(muted), argb(accent), argb(onAccent), argb(divider), dark)
+
+    // Night
+    val MIDNIGHT = preset("midnight", "Medianoche", "#FF0B1530", "#FF14213F", "#FFE6ECFF", "#FF97A6CC", "#FF7AA2FF", "#FF0B1530", "#FF22305A", true)
+    val FOREST = preset("forest", "Bosque nocturno", "#FF0E1A14", "#FF16261E", "#FFE3F1E8", "#FF95B3A2", "#FF7FD1A1", "#FF0E1A14", "#FF22382C", true)
+    val WINE = preset("wine", "Vino", "#FF1E0D14", "#FF2B1520", "#FFF6E6EC", "#FFC199AA", "#FFE58FB1", "#FF1E0D14", "#FF3D1F2E", true)
+    val GRAPHITE = preset("graphite", "Grafito", "#FF1C1D21", "#FF26282D", "#FFECECEE", "#FFA0A2A8", "#FFB8C0CC", "#FF1C1D21", "#FF34363C", true)
+    // Light and pastel
+    val SAND = preset("sand", "Arena", "#FFF5EEE3", "#FFFFF9F0", "#FF3B3125", "#FF7D6E5C", "#FFB5753A", "#FFFFFFFF", "#FFE4D8C6", false)
+    val LAVENDER = preset("lavender", "Lavanda", "#FFF1EDFB", "#FFFFFFFF", "#FF2D2446", "#FF6D6290", "#FF7C5CD6", "#FFFFFFFF", "#FFDDD4F3", false)
+    val MINT = preset("mint", "Menta", "#FFE9F6F0", "#FFFFFFFF", "#FF1E3A2F", "#FF5B7D6F", "#FF2E9E72", "#FFFFFFFF", "#FFCDE7DA", false)
+    val PAPER = preset("paper", "Papel", "#FFFAFAF7", "#FFFFFFFF", "#FF222222", "#FF6B6B6B", "#FF333333", "#FFFFFFFF", "#FFE6E6E1", false)
+    // Vivid
+    val SUNSET = preset("sunset", "Atardecer", "#FF2A1230", "#FF3A1A3E", "#FFFFEDE3", "#FFE0A9A0", "#FFFF8A5B", "#FF2A1230", "#FF4E2550", true)
+    val OCEAN = preset("ocean", "Océano", "#FF04293A", "#FF0A3A50", "#FFE2F7FF", "#FF8EC3D6", "#FF2EC4E6", "#FF04293A", "#FF0F4C66", true)
+    val NEON = preset("neon", "Neón", "#FF07070F", "#FF12121F", "#FFF0F0FF", "#FF9A9AC0", "#FF39FF9F", "#FF07070F", "#FF22223A", true)
+    val SAKURA = preset("sakura", "Sakura", "#FFFFF0F4", "#FFFFFFFF", "#FF4A2233", "#FF94607A", "#FFE0608E", "#FFFFFFFF", "#FFF5D3DF", false)
+    // For wallpapers: no own background, near-opaque panels so menus stay readable.
+    val TRANSPARENT = preset("transparent", "Transparente", "#00000000", "#F21A1B26", "#FFFFFFFF", "#E6FFFFFF", "#FFC4B5FD", "#FF15182E", "#40FFFFFF", true)
+
+    val PRESETS = listOf(LUNAR, LIGHT, AMOLED, MIDNIGHT, FOREST, WINE, GRAPHITE, SAND, LAVENDER, MINT, PAPER, SUNSET, OCEAN, NEON, SAKURA, TRANSPARENT)
 
     fun resolve(id: String, custom: List<ThemeSpec>): ThemeSpec =
         PRESETS.firstOrNull { it.id == id } ?: custom.firstOrNull { it.id == id } ?: LUNAR

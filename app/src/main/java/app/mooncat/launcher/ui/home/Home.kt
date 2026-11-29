@@ -71,9 +71,24 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material.LocalTextStyle
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.mooncat.launcher.R
+import app.mooncat.launcher.core.ShortcutSlot
+import app.mooncat.launcher.ui.LocalHomeFont
+import app.mooncat.launcher.ui.homeShadow
+import kotlin.math.abs
 import app.mooncat.launcher.core.Align
 import app.mooncat.launcher.core.AppItem
+import app.mooncat.launcher.core.AppKey
 import app.mooncat.launcher.core.FolderItem
 import app.mooncat.launcher.core.HomeItem
 import app.mooncat.launcher.core.HomeLayout
@@ -85,6 +100,7 @@ import app.mooncat.launcher.core.Settings
 import app.mooncat.launcher.data.AppEntry
 import app.mooncat.launcher.system.Actions
 import app.mooncat.launcher.ui.AppIcon
+import app.mooncat.launcher.ui.AppPickerDialog
 import app.mooncat.launcher.ui.Launcher
 import app.mooncat.launcher.ui.LocalLauncher
 import app.mooncat.launcher.ui.LocalMoon
@@ -100,6 +116,11 @@ import app.mooncat.launcher.ui.Screen
 import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.Locale
+
+/** Home texts: chosen font, plus a shadow when drawn over the wallpaper. */
+@Composable
+fun homeTextStyle(): TextStyle =
+    LocalTextStyle.current.copy(fontFamily = LocalHomeFont.current, shadow = LocalMoon.current.homeShadow())
 
 /** Where a dragged entry lands relative to the entry under the finger. */
 enum class DropZone { BEFORE, ONTO, AFTER }
@@ -158,8 +179,8 @@ fun HomeScreen(l: Launcher) {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (l.homeEditMode || l.screen != Screen.Home) return Offset.Zero
                 acc += available.y
-                if (!fired && acc < -threshold) { fired = true; l.runGesture(settings.gestureUp) }
-                if (!fired && acc > threshold) { fired = true; l.runGesture(settings.gestureDown) }
+                if (!fired && acc < -threshold) { fired = true; l.runGesture(settings.gestureUp, ShortcutSlot.UP) }
+                if (!fired && acc > threshold) { fired = true; l.runGesture(settings.gestureDown, ShortcutSlot.DOWN) }
                 return Offset.Zero
             }
             override suspend fun onPreFling(available: Velocity): Velocity {
@@ -174,13 +195,38 @@ fun HomeScreen(l: Launcher) {
     var pageMenu by remember { mutableStateOf<Int?>(null) }
     var itemMenu by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
+    var dockMenu by remember { mutableStateOf<String?>(null) }
 
     Box(
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }
             .systemBarsPadding()
-            .nestedScroll(gestures),
+            .nestedScroll(gestures)
+            .pointerInput(settings.gestureTwoUp, settings.gestureTwoDown) {
+                // Two-finger vertical swipes. Watched before the children so a two-finger
+                // drag does not also scroll or move items.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var startY = Float.NaN
+                    var fired = false
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2 && !l.homeEditMode && l.screen == Screen.Home) {
+                            val y = pressed.map { it.position.y }.average().toFloat()
+                            if (startY.isNaN()) startY = y
+                            val dy = y - startY
+                            if (!fired && abs(dy) > threshold) {
+                                fired = true
+                                if (dy < 0) l.runGesture(settings.gestureTwoUp, ShortcutSlot.TWO_UP)
+                                else l.runGesture(settings.gestureTwoDown, ShortcutSlot.TWO_DOWN)
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
     ) {
         Column(Modifier.fillMaxSize()) {
             if (l.homeEditMode) EditBar(onDone = { l.homeEditMode = false })
@@ -206,6 +252,9 @@ fun HomeScreen(l: Launcher) {
                     name = layout.pages.getOrNull(pager.currentPage - 1)?.name.takeIf { settings.showPageNames },
                     onSelect = { l.pageRequest = PageRequest(if (it == 0) HomeLayout.WIDGETS_PAGE else it - 1) },
                 )
+            }
+            if (settings.showDock && layout.dock.isNotEmpty()) {
+                Dock(l, layout, settings, apps, onMenu = { dockMenu = it })
             }
         }
 
@@ -241,7 +290,71 @@ fun HomeScreen(l: Launcher) {
     itemMenu?.let { id ->
         ItemMenu(l, layout, id, onDismiss = { itemMenu = null }, onDialog = { dialog = it })
     }
+    dockMenu?.let { id -> DockMenu(l, layout, id, onDismiss = { dockMenu = null }) }
+    if (l.chooseDockApps) {
+        val current = layout.dock.map { it.app.id }
+        AppPickerDialog(
+            title = l.string(R.string.dock_choose_title, HomeLayout.MAX_DOCK),
+            apps = apps.filter { it.id !in settings.hiddenApps },
+            initial = current.toSet(),
+            onDismiss = { l.chooseDockApps = false },
+        ) { picked ->
+            l.chooseDockApps = false
+            // Keep the current order, then add new apps in drawer order.
+            val ordered = current.filter { it in picked } + apps.map { it.id }.filter { it in picked && it !in current }
+            if (ordered.size > HomeLayout.MAX_DOCK) l.toast(l.string(R.string.dock_full, HomeLayout.MAX_DOCK))
+            l.layout { LayoutOps.dockSet(it, ordered.mapNotNull { id -> AppKey.parse(id) }) { Ids.new("d") } }
+        }
+    }
     dialog?.let { d -> HomeDialogHost(l, d, onDismiss = { dialog = null }) }
+}
+
+/** Bottom bar: icons only, no background, same on every page. */
+@Composable
+private fun Dock(l: Launcher, layout: HomeLayout, settings: Settings, apps: List<AppEntry>, onMenu: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        layout.dock.forEach { item ->
+            val entry = apps.firstOrNull { it.key == item.app }
+            val label = l.labelOf(item)
+            Box(
+                Modifier
+                    .size((settings.dockIconSize + 12).coerceAtLeast(48).dp)
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = { if (entry != null) l.openApp(entry) else onMenu(item.id) },
+                        onLongClick = { onMenu(item.id) },
+                    )
+                    .semantics { contentDescription = if (entry == null) l.string(R.string.a11y_app_missing, label) else label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (entry != null) AppIcon(entry, settings.dockIconStyle, settings.dockIconSize.dp)
+                else Box(Modifier.size(settings.dockIconSize.dp).clip(CircleShape).background(LocalMoon.current.surface))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockMenu(l: Launcher, layout: HomeLayout, id: String, onDismiss: () -> Unit) {
+    val item = layout.dock.firstOrNull { it.id == id } ?: return onDismiss()
+    val entry = l.apps.find(item.app)
+    MenuDialog(
+        title = l.labelOf(item),
+        entries = listOfNotNull(
+            entry?.let { MenuEntry(l.string(R.string.action_open)) { l.openApp(it) } },
+            MenuEntry(l.string(R.string.dock_move_left)) { l.layout { LayoutOps.dockShift(it, id, -1) } },
+            MenuEntry(l.string(R.string.dock_move_right)) { l.layout { LayoutOps.dockShift(it, id, 1) } },
+            MenuEntry(l.string(R.string.dock_remove)) { l.layout { LayoutOps.dockRemove(it, id) } },
+            MenuEntry(l.string(R.string.dock_choose)) { l.chooseDockApps = true },
+            entry?.let { MenuEntry(l.string(R.string.app_info)) { Actions.appInfo(l.activity, it) } },
+        ),
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -277,6 +390,7 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
         Align.CENTER -> Alignment.CenterHorizontally
         Align.END -> Alignment.End
     }
+    val style = homeTextStyle()
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = align) {
         if (settings.showClock) {
             Text(
@@ -284,8 +398,11 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
                 color = moon.text,
                 fontSize = 56.sp,
                 fontWeight = FontWeight.Light,
+                style = style,
                 modifier = Modifier.clickable(role = Role.Button) {
-                    Actions.start(context, Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (!l.openShortcut(ShortcutSlot.CLOCK)) {
+                        Actions.start(context, Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
                 },
             )
         }
@@ -295,7 +412,10 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
                 DateFormat.format(pattern, now).toString(),
                 color = moon.textMuted,
                 fontSize = 16.sp,
-                modifier = Modifier.clickable(role = Role.Button) { Actions.openCalendarApp(context) },
+                style = style,
+                modifier = Modifier.clickable(role = Role.Button) {
+                    if (!l.openShortcut(ShortcutSlot.DATE)) Actions.openCalendarApp(context)
+                },
             )
         }
         if (settings.showDailyVerse) {
@@ -307,6 +427,7 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
                     color = moon.textMuted,
                     fontSize = 13.sp,
                     fontStyle = FontStyle.Italic,
+                    style = style,
                     textAlign = when (settings.homeAlign) { Align.START -> TextAlign.Start; Align.CENTER -> TextAlign.Center; Align.END -> TextAlign.End },
                 )
             }
@@ -353,7 +474,7 @@ private fun AppsPage(
                     .matchParentSize()
                     .pointerInput(settings.gestureDoubleTap) {
                         detectTapGestures(
-                            onDoubleTap = { l.runGesture(settings.gestureDoubleTap) },
+                            onDoubleTap = { l.runGesture(settings.gestureDoubleTap, ShortcutSlot.DOUBLE_TAP) },
                             onLongPress = { onPageMenu() },
                         )
                     },
@@ -372,6 +493,7 @@ private fun AppsPage(
                         l.string(R.string.home_empty_page),
                         color = moon.textMuted,
                         fontSize = 15.sp,
+                        style = homeTextStyle(),
                         modifier = Modifier.clickable(role = Role.Button) { onPageMenu() }.padding(12.dp),
                     )
                 }
@@ -507,6 +629,7 @@ private fun EntryRow(
                 label + if (item is FolderItem) (if (expanded) "  ▾" else "  ›") else "",
                 color = if (missing) moon.textMuted else moon.text,
                 fontSize = textSize.sp,
+                style = homeTextStyle(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 fontStyle = if (missing) FontStyle.Italic else FontStyle.Normal,
@@ -549,7 +672,7 @@ private fun PageIndicator(current: Int, count: Int, name: String?, onSelect: (In
         Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics(mergeDescendants = true) { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!name.isNullOrBlank()) Text(name, color = moon.textMuted, fontSize = 13.sp)
+        if (!name.isNullOrBlank()) Text(name, color = moon.textMuted, fontSize = 13.sp, style = homeTextStyle())
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             for (i in 0 until count) {
                 val selected = i == current
@@ -667,6 +790,36 @@ private fun WidgetsPage(l: Launcher) {
     if (picker) WidgetPicker(l, onDismiss = { picker = false })
 }
 
+/** Preview image the widget provides, or its icon when it has none. Loaded off the main thread. */
+@Composable
+private fun WidgetPreview(l: Launcher, p: app.mooncat.launcher.system.WidgetController.Provider) {
+    val moon = LocalMoon.current
+    val density = LocalDensity.current
+    val maxW = with(density) { 320.dp.roundToPx() }
+    val maxH = with(density) { 180.dp.roundToPx() }
+    val image by produceState<ImageBitmap?>(null, p.info.provider) {
+        value = withContext(Dispatchers.IO) { l.widgets.preview(p.info, maxW, maxH) }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(moon.surface)
+            .padding(8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val img = image
+        if (img != null) {
+            Image(
+                bitmap = img,
+                contentDescription = l.string(R.string.widgets_preview_of, p.label),
+                modifier = Modifier.heightIn(max = 180.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun WidgetPicker(l: Launcher, onDismiss: () -> Unit) {
     val moon = LocalMoon.current
@@ -696,8 +849,13 @@ private fun WidgetPicker(l: Launcher, onDismiss: () -> Unit) {
                         }
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                 ) {
+                    WidgetPreview(l, p)
+                    Spacer(Modifier.height(6.dp))
                     Text(p.label, color = moon.text, fontSize = 16.sp)
-                    Text(p.appLabel, color = moon.textMuted, fontSize = 13.sp)
+                    Text(
+                        p.appLabel + " · " + l.string(R.string.widgets_size, p.cellsWide, p.cellsHigh),
+                        color = moon.textMuted, fontSize = 13.sp,
+                    )
                 }
             }
             if (providers.isEmpty()) InfoText(l.string(R.string.widgets_none_installed))

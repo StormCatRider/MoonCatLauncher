@@ -5,6 +5,7 @@ import app.mooncat.launcher.data.AppsRepository
 import app.mooncat.launcher.data.ContactsSource
 import app.mooncat.launcher.data.FileIndex
 import app.mooncat.launcher.data.IconLoader
+import app.mooncat.launcher.data.IconPacks
 import app.mooncat.launcher.data.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,8 @@ class MoonCatApp : Application() {
         private set
     lateinit var icons: IconLoader
         private set
+    lateinit var iconPacks: IconPacks
+        private set
     lateinit var contacts: ContactsSource
         private set
     lateinit var files: FileIndex
@@ -29,7 +32,8 @@ class MoonCatApp : Application() {
         super.onCreate()
         store = Store(this)
         apps = AppsRepository(this, scope)
-        icons = IconLoader(this)
+        iconPacks = IconPacks(this)
+        icons = IconLoader(this, iconPacks)
         contacts = ContactsSource(this)
         files = FileIndex(this, scope)
         if (store.settings.value.searchFiles) files.rebuild(store.fileRoots.value)

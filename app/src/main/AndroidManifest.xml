@@ -21,6 +21,8 @@
     <!-- Screen-lock confirmation for settings, folders and apps. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only when you pick an image as wallpaper from Moon Cat. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <application
         android:name=".MoonCatApp"

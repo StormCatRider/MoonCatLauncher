@@ -3,6 +3,7 @@ package app.mooncat.launcher.system
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.SearchManager
+import android.app.WallpaperManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -131,6 +132,25 @@ object Actions {
 
     fun openSettingsAction(context: Context, action: String) =
         start(context, Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    enum class WallpaperTarget { HOME, LOCK, BOTH }
+
+    /** Sets the system wallpaper from a picked image. Call off the main thread. */
+    fun setWallpaper(context: Context, uri: Uri, target: WallpaperTarget): Boolean = runCatching {
+        val manager = WallpaperManager.getInstance(context)
+        val flags = when (target) {
+            WallpaperTarget.HOME -> WallpaperManager.FLAG_SYSTEM
+            WallpaperTarget.LOCK -> WallpaperManager.FLAG_LOCK
+            WallpaperTarget.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+        }
+        context.contentResolver.openInputStream(uri)?.use { manager.setStream(it, null, true, flags) } ?: error("no stream")
+        Unit
+    }.isSuccess
+
+    /** Android's own wallpaper picker (live wallpapers, gallery...). */
+    fun openWallpaperPicker(context: Context) {
+        start(context, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     fun start(context: Context, intent: Intent, quiet: Boolean = false): Boolean = try {
         context.startActivity(intent)

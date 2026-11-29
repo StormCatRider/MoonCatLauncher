@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -69,7 +70,11 @@ fun ThemePreview(theme: ThemeSpec, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(c.background)
+            .then(
+                // See-through themes are previewed over a sample wallpaper gradient.
+                if (c.background.alpha < 1f) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5B3FA8), Color(0xFF15182E))))
+                else Modifier.background(c.background)
+            )
             .border(1.dp, c.divider, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {

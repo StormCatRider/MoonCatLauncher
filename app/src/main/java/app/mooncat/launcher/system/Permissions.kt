@@ -31,6 +31,7 @@ object PermissionInspector {
         "android.permission.USE_BIOMETRIC" to Info(R.string.perm_biometric_title, R.string.perm_biometric_text, false),
         "android.permission.USE_FINGERPRINT" to Info(R.string.perm_biometric_title, R.string.perm_biometric_text, false),
         "android.permission.VIBRATE" to Info(R.string.perm_vibrate_title, R.string.perm_vibrate_text, false),
+        "android.permission.SET_WALLPAPER" to Info(R.string.perm_wallpaper_title, R.string.perm_wallpaper_text, false),
     )
 
     /** Capabilities Moon Cat must never request. */

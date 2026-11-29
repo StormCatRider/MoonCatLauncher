@@ -214,3 +214,67 @@ class FileWalkTest {
         assertFalse(FileWalk.collect(root, maxDepth = 1).any { it.name == "deep" })
     }
 }
+
+class FeaturesTest {
+    private fun app(id: String) = AppItem(id, AppKey("pkg.$id", "pkg.$id.Main", 0))
+
+    @Test fun dockAddLimitsAndKeepsAcrossPageChanges() {
+        var l = HomeLayout(pages = listOf(HomePage("p1"), HomePage("p2")))
+        for (i in 1..HomeLayout.MAX_DOCK) l = LayoutOps.dockAdd(l, app("d$i"))!!
+        assertNull(LayoutOps.dockAdd(l, app("extra")))
+        assertNull(LayoutOps.dockAdd(LayoutOps.dockRemove(l, "d1")!!, app("d2").copy(id = "dup")))
+        val removed = LayoutOps.removePage(l, 1)!!
+        assertEquals(HomeLayout.MAX_DOCK, removed.dock.size)
+        assertEquals(HomeLayout.MAX_DOCK, LayoutOps.movePage(l, 0, 1)!!.dock.size)
+        val shifted = LayoutOps.dockShift(l, "d1", 1)!!
+        assertEquals(listOf("d2", "d1"), shifted.dock.take(2).map { it.id })
+    }
+
+    @Test fun dockSetKeepsIdsAndOrder() {
+        val l = HomeLayout(dock = listOf(app("a"), app("b")))
+        var n = 0
+        val set = LayoutOps.dockSet(l, listOf(AppKey("pkg.c", "pkg.c.Main", 0), AppKey("pkg.a", "pkg.a.Main", 0)) ) { "new${n++}" }!!
+        assertEquals(listOf("new0", "a"), set.dock.map { it.id })
+    }
+
+    @Test fun dockSurvivesCodecAndRejectsDuplicates() {
+        val l = HomeLayout(pages = listOf(HomePage("p1", items = listOf(app("x")))), dock = listOf(app("y")))
+        assertEquals(l, LayoutCodec.decode(Json.parseObject(Json.write(LayoutCodec.encode(l)))))
+        assertFalse(LayoutOps.isValid(l.copy(dock = listOf(app("x")))))
+    }
+
+    @Test fun newSettingsRoundTripAndClamp() {
+        val s = Settings(
+            gestureTwoUp = GestureAction.OPEN_APP,
+            shortcutApps = mapOf(ShortcutSlot.TWO_UP to "a/b#0", "bogus" to "a/b#0"),
+            homeFont = FontChoice.LORA, wallpaperDim = 500, dockIconSize = 1, iconPack = "pack.x",
+        ).clamped()
+        assertEquals(80, s.wallpaperDim)
+        assertEquals(28, s.dockIconSize)
+        assertEquals(setOf(ShortcutSlot.TWO_UP), s.shortcutApps.keys)
+        assertEquals(s, Settings.fromJson(Json.parseObject(Json.write(s.toJson()))))
+        val bad = Settings.fromJson(Json.parseObject("""{"shortcutApps":{"up":"not-an-app"},"homeFont":"COMIC"}"""))
+        assertTrue(bad.shortcutApps.isEmpty())
+        assertEquals(FontChoice.SYSTEM, bad.homeFont)
+    }
+
+    @Test fun recentsAndIconPack() {
+        assertEquals(listOf("b", "a", "c"), Recents.push(listOf("a", "b", "c"), "b"))
+        assertEquals(3, Recents.push(listOf("a", "b", "c"), "d", max = 3).size)
+        assertEquals("com.x/com.x.Main", IconPackFilter.component("ComponentInfo{com.x/com.x.Main}"))
+        assertEquals("com.x/com.x.Main", IconPackFilter.component("ComponentInfo{com.x/.Main}"))
+        assertNull(IconPackFilter.component("com.x/com.x.Main"))
+        assertNull(IconPackFilter.component("ComponentInfo{/x}"))
+        val map = IconPackFilter.build(sequenceOf("ComponentInfo{a/a.M}" to "ic_a", "ComponentInfo{a/a.M}" to "other", "bad" to "x", "ComponentInfo{b/b.M}" to " "))
+        assertEquals(mapOf("a/a.M" to "ic_a"), map)
+    }
+
+    @Test fun presetThemesAreUniqueAndTransparentIsDetected() {
+        assertEquals(Themes.PRESETS.size, Themes.PRESETS.map { it.id }.toSet().size)
+        assertEquals(Themes.PRESETS.size, Themes.PRESETS.map { it.name.lowercase() }.toSet().size)
+        assertTrue(Themes.TRANSPARENT.isTransparent)
+        assertFalse(Themes.PRESETS.filter { it.id != "transparent" }.any { it.isTransparent })
+        // Custom themes cannot reuse a preset id.
+        assertTrue(Themes.listFromJson(listOf(Themes.toJson(Themes.OCEAN))).isEmpty())
+    }
+}

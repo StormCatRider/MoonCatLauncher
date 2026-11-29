@@ -66,6 +66,7 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
     var pageRequest by mutableStateOf<PageRequest?>(null)
     var focusPrompt by mutableStateOf<AppEntry?>(null)
     var homeEditMode by mutableStateOf(false)
+    var chooseDockApps by mutableStateOf(false)
 
     /** Inline-open folders on home, and the folder shown in a popup or full screen. */
     val expandedFolders = mutableStateListOf<String>()
@@ -111,8 +112,10 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
 
     fun openDrawer() { if (screen != Screen.Drawer) push(Screen.Drawer) }
 
-    fun runGesture(action: GestureAction) {
+    /** Runs a gesture; [slot] says which app to open for [GestureAction.OPEN_APP]. */
+    fun runGesture(action: GestureAction, slot: String? = null) {
         when (action) {
+            GestureAction.OPEN_APP -> if (slot == null || !openShortcut(slot)) toast(R.string.shortcut_no_app)
             GestureAction.NONE -> Unit
             GestureAction.DRAWER -> openDrawer()
             GestureAction.SEARCH -> openDrawer()
@@ -147,7 +150,18 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
 
     fun launchNow(entry: AppEntry, bounds: Rect? = null) {
         focusPrompt = null
-        if (Actions.launch(activity, entry, bounds) && screen == Screen.Drawer) back()
+        if (Actions.launch(activity, entry, bounds)) {
+            store.pushRecent(entry.id)
+            if (screen == Screen.Drawer) back()
+        }
+    }
+
+    /** Opens the app assigned to a shortcut slot. False when none is set or it is gone. */
+    fun openShortcut(slot: String): Boolean {
+        val id = store.settings.value.shortcutApps[slot] ?: return false
+        val entry = apps.find(id) ?: return false
+        openApp(entry)
+        return true
     }
 
     fun pomodoroWorkRunning(): Boolean {
@@ -199,6 +213,17 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
                 current = LayoutOps.addItem(current, AppItem(Ids.new("a"), key), target) ?: return@layout null
             }
             current
+        }
+    }
+
+    /** Adds an app to the bottom bar; tells the user when it is full or already there. */
+    fun addToDock(appId: String) {
+        val key = AppKey.parse(appId) ?: return
+        val layout = store.layout.value
+        when {
+            layout.dock.any { it.app == key } -> toast(R.string.dock_already)
+            layout.dock.size >= HomeLayout.MAX_DOCK -> toast(string(R.string.dock_full, HomeLayout.MAX_DOCK))
+            else -> if (store.updateLayout { LayoutOps.dockAdd(it, AppItem(Ids.new("d"), key)) }) toast(R.string.dock_added)
         }
     }
 

@@ -20,13 +20,19 @@ Moon Cat Launcher es un launcher para Android, minimalista y centrado en la priv
 - **Inicio:** solo texto por defecto, o iconos originales, monocromos o solo iconos. Se ajusta por página, carpeta, app o elemento; manda el ajuste más concreto.
 - **Carpetas anidadas:** con nombre y subcarpetas. Se abren dentro del inicio, en ventana emergente o a pantalla completa. Pueden protegerse con el bloqueo de pantalla.
 - **Arrastrar y soltar:** en "Reorganizar inicio", al soltar sobre una app se crea una carpeta; sobre una carpeta, el elemento entra en ella; arriba o abajo, cambia el orden.
-- **Páginas y widgets:** varias páginas con nombre, más una página de widgets a la izquierda. La tecla Inicio abre la página que elijas. Antes de elegir un widget se muestra un aviso de privacidad.
+- **Páginas y widgets:** varias páginas con nombre, más una página de widgets a la izquierda, con vista previa al elegirlos. La tecla Inicio abre la página que elijas. Antes de elegir un widget se muestra un aviso de privacidad.
 - **Cajón de apps:**
   - Vista en lista, o en cuadrícula de 3 a 12 columnas, con o sin nombres.
   - Tamaño de icono y de texto ajustables, y cuatro estilos de icono: originales, monocromos, temáticos o círculo.
   - Categorías automáticas y propias, e índice A–Z.
+  - Apps recientes; al buscar, la app se abre sola si es el único resultado.
 - **Búsqueda local:** apps, contactos (opcional), notas, tareas y nombres de archivo en carpetas que autorices. Nunca lee el contenido de los archivos. La búsqueda web solo se hace si la pides.
-- **Temas:** Lunar, Claro y AMOLED, más hasta 50 temas propios. Se pueden previsualizar, editar, duplicar, importar y exportar; los archivos importados se validan.
+- **Barra inferior:** hasta 6 apps sin nombre ni fondo al pie del inicio, iguales en todas las páginas, con tamaño y estilo de icono propios.
+- **Atajos:** deslizar arriba/abajo, doble toque, deslizar con dos dedos y tocar el reloj o la fecha pueden abrir la app que elijas.
+- **Fondo de pantalla:** muestra el fondo de Android, se puede oscurecer y permite elegir una imagen desde Moon Cat.
+- **Fuentes:** nueve tipografías incluidas con licencia SIL OFL, una para el inicio y otra para el cajón.
+- **Paquetes de iconos:** compatibles con los de formato ADW/Nova.
+- **Temas:** 16 incluidos (Lunar, Claro, AMOLED, nocturnos, pastel, vivos y Transparente) y hasta 50 propios. Se pueden previsualizar, editar, duplicar, importar y exportar; los archivos importados se validan.
 - **Productividad:**
   - Notas y tareas con fecha.
   - Calendario mensual.
@@ -41,7 +47,7 @@ Moon Cat Launcher es un launcher para Android, minimalista y centrado en la priv
 
 Las restricciones de Moon Cat solo aplican dentro del launcher: no es un firewall ni un bloqueo del sistema.
 
-> **Estado:** versión 1.0.0, reescrita desde cero. La lógica central tiene 34 pruebas unitarias que pasan. La primera compilación completa de Android se hará en GitHub Actions al subir el código. Después falta probarla en un teléfono.
+> **Estado:** versión 1.0.0, reescrita desde cero. La lógica central tiene 40 pruebas unitarias que pasan. La primera compilación completa de Android se hará en GitHub Actions al subir el código. Después falta probarla en un teléfono.
 
 ### Compilar
 
@@ -93,4 +99,4 @@ Moon Cat Launcher es un proyecto propio. Gracias a [mLauncher](https://github.co
 
 *Moon Cat Launcher is its own project. Thanks to mLauncher and Olauncher, which inspired it.*
 
-Distribuido bajo la [GNU General Public License v3.0](LICENSE). Consulta también la [política de privacidad](PRIVACY.md).
+Distribuido bajo la [GNU General Public License v3.0](LICENSE). Las fuentes incluidas usan la SIL Open Font License 1.1 ([licencias](licenses/fonts/)). Consulta también la [política de privacidad](PRIVACY.md).

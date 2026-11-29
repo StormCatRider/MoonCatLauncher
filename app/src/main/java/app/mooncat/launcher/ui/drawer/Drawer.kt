@@ -83,6 +83,10 @@ import app.mooncat.launcher.ui.AppIcon
 import app.mooncat.launcher.ui.ChoiceDialog
 import app.mooncat.launcher.ui.Launcher
 import app.mooncat.launcher.ui.LocalMoon
+import app.mooncat.launcher.ui.LocalDrawerFont
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
 import app.mooncat.launcher.ui.MenuDialog
 import app.mooncat.launcher.ui.MenuEntry
 import app.mooncat.launcher.ui.Route
@@ -114,6 +118,8 @@ fun DrawerScreen(l: Launcher) {
     val notes by l.store.notes.collectAsState()
     val tasks by l.store.tasks.collectAsState()
     val fileHits by l.files.hits.collectAsState()
+    val recents by l.store.recents.collectAsState()
+    val font = LocalDrawerFont.current
     val moon = LocalMoon.current
     val density = LocalDensity.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -142,6 +148,15 @@ fun DrawerScreen(l: Launcher) {
     LaunchedEffect(query, settings.searchContacts) {
         contactHits = if (longQuery && settings.searchContacts) l.contacts.search(query) else emptyList()
     }
+    // Open the app as soon as the search leaves only one.
+    LaunchedEffect(results, query) {
+        if (settings.drawerAutoOpen && query.isNotBlank() && results.size == 1) {
+            val only = results.first()
+            query = ""
+            keyboard?.hide()
+            l.openApp(only)
+        }
+    }
     LaunchedEffect(Unit) {
         if (settings.drawerAutoKeyboard) {
             runCatching { focus.requestFocus() }
@@ -169,7 +184,7 @@ fun DrawerScreen(l: Launcher) {
         Modifier
             .fillMaxSize()
             .blockTouches()
-            .background(moon.background)
+            .background(moon.screen)
             .systemBarsPadding()
             .imePadding(),
     ) {
@@ -185,12 +200,12 @@ fun DrawerScreen(l: Launcher) {
                     .background(moon.surface)
                     .padding(horizontal = 18.dp, vertical = 12.dp),
             ) {
-                if (query.isEmpty()) Text(l.string(R.string.search_hint), color = moon.textMuted, fontSize = 17.sp)
+                if (query.isEmpty()) Text(l.string(R.string.search_hint), color = moon.textMuted, fontSize = 17.sp, fontFamily = font)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = moon.text, fontSize = 17.sp),
+                    textStyle = TextStyle(color = moon.text, fontSize = 17.sp, fontFamily = font),
                     cursorBrush = SolidColor(moon.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {
@@ -229,6 +244,10 @@ fun DrawerScreen(l: Launcher) {
 
         val extras: @Composable () -> Unit = {
             Column {
+                if (query.isEmpty() && settings.showRecents) {
+                    val recentApps = recents.mapNotNull { id -> visibleApps.firstOrNull { it.id == id } }
+                    if (recentApps.isNotEmpty()) RecentsRow(l, recentApps, settings) { keyboard?.hide(); l.openApp(it) }
+                }
                 if (query.isNotBlank()) {
                     ResultRow("🔍  " + l.string(R.string.search_web, query.trim())) { Actions.webSearch(l.activity, query.trim()) }
                 }
@@ -287,12 +306,37 @@ fun DrawerScreen(l: Launcher) {
 
 private const val MANAGE = "__manage__"
 
+/** Last apps opened from Moon Cat, as icons. */
+@Composable
+private fun RecentsRow(l: Launcher, apps: List<AppEntry>, settings: Settings, onOpen: (AppEntry) -> Unit) {
+    val moon = LocalMoon.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(l.string(R.string.drawer_recents), color = moon.textMuted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 24.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            apps.forEach { e ->
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onOpen(e) }
+                        .semantics { contentDescription = l.labelOf(e) },
+                    contentAlignment = Alignment.Center,
+                ) { AppIcon(e, settings.iconStyle, 40.dp) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ResultRow(text: String, onClick: () -> Unit) {
     Text(
         text,
         color = LocalMoon.current.text,
         fontSize = 16.sp,
+        fontFamily = LocalDrawerFont.current,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
@@ -335,7 +379,7 @@ private fun AppList(
                         AppIcon(entry, settings.iconStyle, (settings.listTextSize * 1.6f).dp)
                         Spacer(Modifier.width(14.dp))
                     }
-                    Text(label, color = moon.text, fontSize = settings.listTextSize.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, color = moon.text, fontSize = settings.listTextSize.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalDrawerFont.current)
                     if (entry.isWorkProfile) Text("  ·  " + l.string(R.string.drawer_work), color = moon.textMuted, fontSize = 12.sp)
                 }
             }
@@ -404,6 +448,7 @@ private fun AppGrid(
                         label,
                         color = moon.text,
                         fontSize = settings.gridTextSize.sp,
+                        fontFamily = LocalDrawerFont.current,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -438,6 +483,7 @@ fun AppMenu(l: Launcher, entry: AppEntry, onDismiss: () -> Unit) {
             entries = listOf(
                 MenuEntry(l.string(R.string.action_open)) { l.openApp(entry); onDismiss() },
                 MenuEntry(l.string(R.string.drawer_add_home)) { pickPage = true },
+                MenuEntry(l.string(R.string.dock_add)) { l.addToDock(entry.id); onDismiss() },
                 MenuEntry(l.string(R.string.action_rename)) { rename = true },
                 MenuEntry(l.string(R.string.drawer_set_category)) { pickCategory = true },
                 MenuEntry(l.string(R.string.drawer_hide)) {
