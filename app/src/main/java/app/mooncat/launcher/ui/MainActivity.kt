@@ -3,6 +3,7 @@ package app.mooncat.launcher.ui
 import android.Manifest
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -13,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import app.mooncat.launcher.MoonCatApp
+import app.mooncat.launcher.core.Themes
 
 class MainActivity : FragmentActivity() {
 
@@ -47,6 +49,10 @@ class MainActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { launcher.back() }
         })
+        // Pick the right window format before the first frame.
+        val settings = launcher.store.settings.value
+        val theme = Themes.resolve(settings.themeId, launcher.store.customThemes.value)
+        showWallpaper(settings.showWallpaper || theme.isTransparent, theme.background)
         setContent { LauncherRoot(launcher) }
     }
 
@@ -73,14 +79,22 @@ class MainActivity : FragmentActivity() {
         launcher.widgets.onActivityResult(this, requestCode, resultCode)
     }
 
-    /** Shows Android's wallpaper behind the launcher, or a solid window color. */
+    /**
+     * Shows Android's wallpaper behind the launcher, or a solid window color.
+     *
+     * The window must also switch to a translucent pixel format. With an opaque format
+     * Android never clears the screen between frames, so with a see-through background
+     * every frame piles on top of the previous one.
+     */
     fun showWallpaper(show: Boolean, color: Int) {
         if (show) {
+            window.setFormat(PixelFormat.TRANSLUCENT)
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(ColorDrawable(color or 0xFF000000.toInt()))
+            window.setFormat(PixelFormat.OPAQUE)
         }
     }
 
