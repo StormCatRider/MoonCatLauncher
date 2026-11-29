@@ -53,6 +53,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -124,6 +125,7 @@ fun DrawerScreen(l: Launcher, seeThrough: Boolean = false) {
     val moon = LocalMoon.current
     val density = LocalDensity.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
     var query by remember { mutableStateOf("") }
@@ -167,9 +169,26 @@ fun DrawerScreen(l: Launcher, seeThrough: Boolean = false) {
 
     // Pulling down at the top of the list closes the drawer.
     val closeThreshold = with(density) { 96.dp.toPx() }
+    val hideThreshold = with(density) { 24.dp.toPx() }
     val closer = remember {
         object : NestedScrollConnection {
             var acc = 0f
+            var down = 0f
+
+            // Scrolling down to see more apps hides the keyboard so it does not cover them.
+            // Tapping the search box brings it back.
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f) {
+                    down -= available.y
+                    if (down > hideThreshold) {
+                        down = 0f
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                    }
+                }
+                return Offset.Zero
+            }
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (available.y > 0f) {
                     acc += available.y
@@ -177,7 +196,7 @@ fun DrawerScreen(l: Launcher, seeThrough: Boolean = false) {
                 }
                 return Offset.Zero
             }
-            override suspend fun onPreFling(available: Velocity): Velocity { acc = 0f; return Velocity.Zero }
+            override suspend fun onPreFling(available: Velocity): Velocity { acc = 0f; down = 0f; return Velocity.Zero }
         }
     }
 
