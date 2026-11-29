@@ -30,6 +30,10 @@ data class MoonColors(
     val isDark: Boolean,
     /** Home is drawn over the wallpaper: texts get a shadow so they stay readable. */
     val overWallpaper: Boolean = false,
+    /** Texts drawn on home (and the see-through drawer): theme text or the user's color. */
+    val homeText: Color = text,
+    val homeTextMuted: Color = textMuted,
+    val homeBold: Boolean = false,
 ) {
     /** Opaque background for full screens (drawer, settings) even with see-through themes. */
     val screen: Color get() = if (background.alpha < 1f) Color(0xF20E0F17) else background
@@ -38,7 +42,7 @@ data class MoonColors(
     val panel: Color get() = if (surface.alpha < 0.9f) Color(0xFF1A1B26) else surface
 
     companion object {
-        fun from(t: ThemeSpec, overWallpaper: Boolean = false) = MoonColors(
+        fun from(t: ThemeSpec, overWallpaper: Boolean = false, homeTextColor: Int? = null, homeBold: Boolean = false) = MoonColors(
             background = Color(t.background),
             surface = Color(t.surface),
             text = Color(t.text),
@@ -48,6 +52,9 @@ data class MoonColors(
             divider = Color(t.divider),
             isDark = t.isDark,
             overWallpaper = overWallpaper,
+            homeText = homeTextColor?.let { Color(it) } ?: Color(t.text),
+            homeTextMuted = homeTextColor?.let { Color(it).copy(alpha = Color(it).alpha * 0.8f) } ?: Color(t.textMuted),
+            homeBold = homeBold,
         )
     }
 }
@@ -91,9 +98,11 @@ fun MoonTheme(
     iconPack: String? = null,
     homeFont: FontChoice = FontChoice.SYSTEM,
     drawerFont: FontChoice = FontChoice.SYSTEM,
+    homeTextColor: Int? = null,
+    homeBold: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val c = MoonColors.from(theme, overWallpaper)
+    val c = MoonColors.from(theme, overWallpaper, homeTextColor, homeBold)
     val material = if (c.isDark) {
         darkColors(
             primary = c.accent, primaryVariant = c.accent, secondary = c.accent, secondaryVariant = c.accent,

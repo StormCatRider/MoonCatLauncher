@@ -55,6 +55,8 @@ fun LauncherRoot(l: Launcher) {
         iconPack = settings.iconPack,
         homeFont = settings.homeFont,
         drawerFont = settings.drawerFont,
+        homeTextColor = settings.homeTextColor,
+        homeBold = settings.homeTextBold,
     ) {
         CompositionLocalProvider(LocalLauncher provides l) {
             val moon = LocalMoon.current

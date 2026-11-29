@@ -181,9 +181,18 @@ fun DrawerScreen(l: Launcher, seeThrough: Boolean = false) {
         }
     }
 
-    val drawerText = if (seeThrough) androidx.compose.material.LocalTextStyle.current.copy(shadow = moon.homeShadow())
-    else androidx.compose.material.LocalTextStyle.current
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material.LocalTextStyle provides drawerText) {
+    val drawerText = if (seeThrough) {
+        androidx.compose.material.LocalTextStyle.current.copy(
+            shadow = moon.homeShadow(),
+            fontWeight = if (moon.homeBold) androidx.compose.ui.text.font.FontWeight.Bold else null,
+        )
+    } else androidx.compose.material.LocalTextStyle.current
+    // Over the wallpaper the drawer uses the home text color, like home itself.
+    val drawerMoon = if (seeThrough) moon.copy(text = moon.homeText, textMuted = moon.homeTextMuted) else moon
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material.LocalTextStyle provides drawerText,
+        LocalMoon provides drawerMoon,
+    ) {
     Column(
         Modifier
             .fillMaxSize()

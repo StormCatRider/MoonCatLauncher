@@ -93,6 +93,9 @@ data class Settings(
     /** The widget page keeps the theme background even when the wallpaper is on. */
     val widgetsThemeBackground: Boolean = false,
     val homeFont: FontChoice = FontChoice.SYSTEM,
+    /** Text color on home (ARGB), or null to follow the theme. Also used by the see-through drawer. */
+    val homeTextColor: Int? = null,
+    val homeTextBold: Boolean = false,
     val drawerFont: FontChoice = FontChoice.SYSTEM,
     val showDock: Boolean = true,
     val dockIconSize: Int = 44,
@@ -171,6 +174,8 @@ data class Settings(
         "drawerDim" to drawerDim,
         "widgetsThemeBackground" to widgetsThemeBackground,
         "homeFont" to homeFont.name,
+        "homeTextColor" to homeTextColor?.let { Themes.formatColor(it) },
+        "homeTextBold" to homeTextBold,
         "drawerFont" to drawerFont.name,
         "showDock" to showDock,
         "dockIconSize" to dockIconSize,
@@ -243,6 +248,8 @@ data class Settings(
                 drawerDim = m.int("drawerDim") ?: d.drawerDim,
                 widgetsThemeBackground = m.bool("widgetsThemeBackground") ?: d.widgetsThemeBackground,
                 homeFont = enumOrNull<FontChoice>(m.str("homeFont")) ?: d.homeFont,
+                homeTextColor = m.str("homeTextColor")?.let { Themes.parseColor(it) },
+                homeTextBold = m.bool("homeTextBold") ?: d.homeTextBold,
                 drawerFont = enumOrNull<FontChoice>(m.str("drawerFont")) ?: d.drawerFont,
                 showDock = m.bool("showDock") ?: d.showDock,
                 dockIconSize = m.int("dockIconSize") ?: d.dockIconSize,

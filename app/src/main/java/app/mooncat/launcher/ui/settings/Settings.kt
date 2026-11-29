@@ -2,6 +2,10 @@ package app.mooncat.launcher.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,6 +137,7 @@ private fun AppearanceSettings(l: Launcher) {
     val wallpaperImage by l.wallpaper.image.collectAsState()
     val hasWallpaper = wallpaperImage != null
     var adjustWallpaper by remember { mutableStateOf(false) }
+    var pickTextColor by remember { mutableStateOf(false) }
     fun update(f: (Settings) -> Settings) = l.store.updateSettings(f)
     ScreenScaffold(l.string(R.string.settings_appearance), onBack = { l.back() }) {
         item { SectionHeader(l.string(R.string.settings_themes)) }
@@ -191,6 +196,14 @@ private fun AppearanceSettings(l: Launcher) {
         item { ChoiceRow(l.string(R.string.appearance_home_apps), iconModeOptions(l, inherit = false), s.homeIconMode) { m -> if (m != null) update { it.copy(homeIconMode = m) } } }
         item { SliderRow(l.string(R.string.appearance_text_size), s.homeTextSize, Settings.HOME_TEXT) { v -> update { it.copy(homeTextSize = v) } } }
         item {
+            ClickRow(
+                l.string(R.string.text_color),
+                l.string(R.string.text_color_summary),
+                trailing = s.homeTextColor?.let { Themes.formatColor(it) } ?: l.string(R.string.text_color_theme),
+            ) { pickTextColor = true }
+        }
+        item { SwitchRow(l.string(R.string.text_bold), l.string(R.string.text_bold_summary), s.homeTextBold) { v -> update { it.copy(homeTextBold = v) } } }
+        item {
             ChoiceRow(
                 l.string(R.string.appearance_align),
                 listOf(Align.START to l.string(R.string.align_start), Align.CENTER to l.string(R.string.align_center), Align.END to l.string(R.string.align_end)),
@@ -224,6 +237,75 @@ private fun AppearanceSettings(l: Launcher) {
         item { SwitchRow(l.string(R.string.appearance_reduce_motion), l.string(R.string.appearance_reduce_motion_summary), s.reduceMotion) { v -> update { it.copy(reduceMotion = v) } } }
     }
     if (adjustWallpaper) WallpaperAdjustDialog(l, wallpaperImage, onDismiss = { adjustWallpaper = false })
+    if (pickTextColor) {
+        TextColorDialog(l, s.homeTextColor, onDismiss = { pickTextColor = false }) { color ->
+            pickTextColor = false
+            update { it.copy(homeTextColor = color) }
+        }
+    }
+}
+
+private val TEXT_SWATCHES = listOf(
+    0xFFFFFFFF, 0xFF000000, 0xFFEDEBFF, 0xFFC4B5FD, 0xFFFFE066, 0xFFFFB86B,
+    0xFFFF8FAB, 0xFF7FD1A1, 0xFF7AD7F0, 0xFF7AA2FF, 0xFFB0B0B8, 0xFF3B2A6B,
+).map { it.toInt() }
+
+/** Home text color: the theme's, a swatch, or any #AARRGGBB value. Null means the theme's. */
+@Composable
+private fun TextColorDialog(l: Launcher, current: Int?, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {
+    val moon = LocalMoon.current
+    var selected by remember { mutableStateOf(current) }
+    var hex by remember { mutableStateOf(current?.let { Themes.formatColor(it) } ?: "") }
+    app.mooncat.launcher.ui.MoonDialog(onDismiss) {
+        app.mooncat.launcher.ui.DialogTitle(l.string(R.string.text_color))
+        // Preview over a dark and a light background, with the chosen weight.
+        val bold = l.store.settings.value.homeTextBold
+        Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+            listOf(Color(0xFF15182E), Color(0xFFF2EFE8)).forEach { bg ->
+                Text(
+                    "21:30",
+                    color = selected?.let { Color(it) } ?: moon.text,
+                    fontSize = 26.sp,
+                    fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                    modifier = Modifier.weight(1f).padding(2.dp).clip(RoundedCornerShape(10.dp)).background(bg).padding(10.dp),
+                )
+            }
+        }
+        ClickRow(l.string(R.string.text_color_theme), trailing = if (selected == null) "✓" else null) { selected = null; hex = "" }
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            TEXT_SWATCHES.chunked(6).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { c ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .padding(4.dp)
+                                .size(44.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color(c))
+                                .border(
+                                    if (selected == c) 3.dp else 1.dp,
+                                    if (selected == c) moon.accent else moon.divider,
+                                    androidx.compose.foundation.shape.CircleShape,
+                                )
+                                .clickable(role = Role.Button) { selected = c; hex = Themes.formatColor(c) }
+                                .semantics { contentDescription = Themes.formatColor(c) },
+                        )
+                    }
+                }
+            }
+        }
+        app.mooncat.launcher.ui.MoonTextField(
+            value = hex,
+            onValueChange = { v ->
+                hex = v.uppercase().take(9)
+                Themes.parseColor(hex)?.let { selected = it }
+            },
+            label = "#AARRGGBB",
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
+        )
+        app.mooncat.launcher.ui.DialogButtons(onDismiss = onDismiss) { onPick(selected) }
+    }
 }
 
 fun fontOptions(l: Launcher): List<Pair<FontChoice, String>> = listOf(

@@ -248,7 +248,7 @@ class FeaturesTest {
             gestureTwoUp = GestureAction.OPEN_APP,
             shortcutApps = mapOf(ShortcutSlot.TWO_UP to "a/b#0", "bogus" to "a/b#0"),
             homeFont = FontChoice.LORA, wallpaperDim = 500, dockIconSize = 1, iconPack = "pack.x",
-            wallpaperZoom = 50, wallpaperX = 300, wallpaperY = -300, drawerSeeThrough = true, drawerDim = 99, widgetsThemeBackground = true,
+            wallpaperZoom = 50, wallpaperX = 300, wallpaperY = -300, drawerSeeThrough = true, drawerDim = 99, widgetsThemeBackground = true, homeTextColor = 0xFFFFEE00.toInt(), homeTextBold = true,
         ).clamped()
         assertEquals(100, s.wallpaperZoom)
         assertEquals(100, s.wallpaperX)

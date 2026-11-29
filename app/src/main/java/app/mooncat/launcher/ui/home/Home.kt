@@ -120,8 +120,14 @@ import java.util.Locale
 
 /** Home texts: chosen font, plus a shadow when drawn over the wallpaper. */
 @Composable
-fun homeTextStyle(): TextStyle =
-    LocalTextStyle.current.copy(fontFamily = LocalHomeFont.current, shadow = LocalMoon.current.homeShadow())
+fun homeTextStyle(): TextStyle {
+    val moon = LocalMoon.current
+    return LocalTextStyle.current.copy(
+        fontFamily = LocalHomeFont.current,
+        shadow = moon.homeShadow(),
+        fontWeight = if (moon.homeBold) FontWeight.Bold else null,
+    )
+}
 
 /** Where a dragged entry lands relative to the entry under the finger. */
 enum class DropZone { BEFORE, ONTO, AFTER }
@@ -405,9 +411,9 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
         if (settings.showClock) {
             Text(
                 DateFormat.getTimeFormat(context).format(Date(now)),
-                color = moon.text,
+                color = moon.homeText,
                 fontSize = 56.sp,
-                fontWeight = FontWeight.Light,
+                fontWeight = if (moon.homeBold) FontWeight.Medium else FontWeight.Light,
                 style = style,
                 modifier = Modifier.clickable(role = Role.Button) {
                     if (!l.openShortcut(ShortcutSlot.CLOCK)) {
@@ -420,7 +426,7 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
             val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
             Text(
                 DateFormat.format(pattern, now).toString(),
-                color = moon.textMuted,
+                color = moon.homeTextMuted,
                 fontSize = 16.sp,
                 style = style,
                 modifier = Modifier.clickable(role = Role.Button) {
@@ -434,7 +440,7 @@ private fun ClockHeader(settings: Settings, l: Launcher) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     verse,
-                    color = moon.textMuted,
+                    color = moon.homeTextMuted,
                     fontSize = 13.sp,
                     fontStyle = FontStyle.Italic,
                     style = style,
@@ -501,7 +507,7 @@ private fun AppsPage(
                 if (entries.isEmpty()) {
                     Text(
                         l.string(R.string.home_empty_page),
-                        color = moon.textMuted,
+                        color = moon.homeTextMuted,
                         fontSize = 15.sp,
                         style = homeTextStyle(),
                         modifier = Modifier.clickable(role = Role.Button) { onPageMenu() }.padding(12.dp),
@@ -621,7 +627,7 @@ private fun EntryRow(
 
     Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
         if (editMode) {
-            Text("≡", color = moon.textMuted, fontSize = (textSize * 0.8f).sp)
+            Text("≡", color = moon.homeTextMuted, fontSize = (textSize * 0.8f).sp)
             Spacer(Modifier.width(10.dp))
         }
         val showIcon = mode != IconMode.TEXT
@@ -637,7 +643,7 @@ private fun EntryRow(
         if (showText) {
             Text(
                 label + if (item is FolderItem) (if (expanded) "  ▾" else "  ›") else "",
-                color = if (missing) moon.textMuted else moon.text,
+                color = if (missing) moon.homeTextMuted else moon.homeText,
                 fontSize = textSize.sp,
                 style = homeTextStyle(),
                 maxLines = 1,
@@ -682,7 +688,7 @@ private fun PageIndicator(current: Int, count: Int, name: String?, onSelect: (In
         Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics(mergeDescendants = true) { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!name.isNullOrBlank()) Text(name, color = moon.textMuted, fontSize = 13.sp, style = homeTextStyle())
+        if (!name.isNullOrBlank()) Text(name, color = moon.homeTextMuted, fontSize = 13.sp, style = homeTextStyle())
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             for (i in 0 until count) {
                 val selected = i == current

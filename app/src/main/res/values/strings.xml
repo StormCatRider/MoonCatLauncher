@@ -399,6 +399,11 @@
     <string name="tasks_remove_date">Remove date</string>
     <string name="tasks_text">Task</string>
     <string name="tasks_title">Tasks</string>
+    <string name="text_bold">Bold text</string>
+    <string name="text_bold_summary">Thicker so it reads better over the background</string>
+    <string name="text_color">Text color</string>
+    <string name="text_color_summary">Home and see-through drawer; handy over a wallpaper image</string>
+    <string name="text_color_theme">Theme\'s</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_forest">Night forest</string>
     <string name="theme_graphite">Graphite</string>

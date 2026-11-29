@@ -399,6 +399,11 @@
     <string name="tasks_remove_date">Quitar fecha</string>
     <string name="tasks_text">Tarea</string>
     <string name="tasks_title">Tareas</string>
+    <string name="text_bold">Texto en negrita</string>
+    <string name="text_bold_summary">Más grueso para leerlo mejor sobre el fondo</string>
+    <string name="text_color">Color del texto</string>
+    <string name="text_color_summary">Inicio y cajón transparente; útil sobre una imagen de fondo</string>
+    <string name="text_color_theme">El del tema</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_forest">Bosque nocturno</string>
     <string name="theme_graphite">Grafito</string>
