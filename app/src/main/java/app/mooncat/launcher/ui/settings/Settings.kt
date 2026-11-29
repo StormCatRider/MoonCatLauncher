@@ -49,7 +49,6 @@ import app.mooncat.launcher.core.LayoutOps
 import app.mooncat.launcher.core.Settings
 import app.mooncat.launcher.core.ShortcutSlot
 import app.mooncat.launcher.core.FontChoice
-import app.mooncat.launcher.system.Actions.WallpaperTarget
 import app.mooncat.launcher.core.Themes
 import app.mooncat.launcher.system.Actions
 import app.mooncat.launcher.system.Auth
@@ -130,7 +129,8 @@ private fun AppearanceSettings(l: Launcher) {
     val custom by l.store.customThemes.collectAsState()
     val imported by l.store.importedVerses.collectAsState()
     val scope = rememberCoroutineScope()
-    var pickWallpaper by remember { mutableStateOf(false) }
+    val wallpaperImage by l.wallpaper.image.collectAsState()
+    val hasWallpaper = wallpaperImage != null
     fun update(f: (Settings) -> Settings) = l.store.updateSettings(f)
     ScreenScaffold(l.string(R.string.settings_appearance), onBack = { l.back() }) {
         item { SectionHeader(l.string(R.string.settings_themes)) }
@@ -139,18 +139,33 @@ private fun AppearanceSettings(l: Launcher) {
         item { SectionHeader(l.string(R.string.wallpaper_title)) }
         val transparent = Themes.resolve(s.themeId, custom).isTransparent
         item {
-            SwitchRow(
-                l.string(R.string.wallpaper_show),
-                l.string(if (transparent) R.string.wallpaper_show_forced else R.string.wallpaper_show_summary),
-                s.showWallpaper || transparent,
-                enabled = !transparent,
-            ) { v -> update { it.copy(showWallpaper = v) } }
+            ClickRow(l.string(R.string.wallpaper_pick), l.string(R.string.wallpaper_pick_summary)) {
+                l.openDocument(arrayOf("image/*")) { uri ->
+                    if (uri != null) scope.launch {
+                        if (l.wallpaper.import(uri)) {
+                            update { it.copy(showWallpaper = true) }
+                            l.toast(R.string.wallpaper_done)
+                        } else {
+                            l.toast(R.string.wallpaper_error)
+                        }
+                    }
+                }
+            }
         }
-        if (s.showWallpaper || transparent) {
+        if (hasWallpaper) {
+            item {
+                SwitchRow(
+                    l.string(R.string.wallpaper_show),
+                    l.string(if (transparent) R.string.wallpaper_show_forced else R.string.wallpaper_show_summary),
+                    s.showWallpaper || transparent,
+                    enabled = !transparent,
+                ) { v -> update { it.copy(showWallpaper = v) } }
+            }
+            item { ClickRow(l.string(R.string.wallpaper_remove)) { l.wallpaper.clear(); update { it.copy(showWallpaper = false) } } }
+        }
+        if ((s.showWallpaper && hasWallpaper) || transparent) {
             item { SliderRow(l.string(R.string.wallpaper_dim), s.wallpaperDim, Settings.WALLPAPER_DIM, label = { "$it %" }) { v -> update { it.copy(wallpaperDim = v) } } }
         }
-        item { ClickRow(l.string(R.string.wallpaper_pick), l.string(R.string.wallpaper_pick_summary)) { pickWallpaper = true } }
-        item { ClickRow(l.string(R.string.wallpaper_system_picker)) { Actions.openWallpaperPicker(l.activity) } }
 
         item { SectionHeader(l.string(R.string.fonts_title)) }
         item { ChoiceRow(l.string(R.string.fonts_home), fontOptions(l), s.homeFont) { f -> update { it.copy(homeFont = f) } } }
@@ -199,35 +214,6 @@ private fun AppearanceSettings(l: Launcher) {
 
         item { SectionHeader(l.string(R.string.appearance_accessibility)) }
         item { SwitchRow(l.string(R.string.appearance_reduce_motion), l.string(R.string.appearance_reduce_motion_summary), s.reduceMotion) { v -> update { it.copy(reduceMotion = v) } } }
-    }
-    WallpaperDialogs(l, pickWallpaper, onClose = { pickWallpaper = false }, scope = scope)
-}
-
-@Composable
-private fun WallpaperDialogs(l: Launcher, open: Boolean, onClose: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
-    if (!open) return
-    ChoiceDialog(
-        l.string(R.string.wallpaper_pick),
-        listOf(
-            WallpaperTarget.HOME to l.string(R.string.wallpaper_target_home),
-            WallpaperTarget.LOCK to l.string(R.string.wallpaper_target_lock),
-            WallpaperTarget.BOTH to l.string(R.string.wallpaper_target_both),
-        ),
-        null,
-        onDismiss = onClose,
-    ) { target ->
-        onClose()
-        l.openDocument(arrayOf("image/*")) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) { Actions.setWallpaper(l.activity, uri, target) }
-                    if (ok) {
-                        l.store.updateSettings { it.copy(showWallpaper = true) }
-                        l.toast(R.string.wallpaper_done)
-                    } else l.toast(R.string.wallpaper_error)
-                }
-            }
-        }
     }
 }
 
@@ -620,6 +606,7 @@ private fun PrivacySettings(l: Launcher) {
             l.store.roots().forEach { l.files.release(it) }
             l.widgets.clearAll()
             l.store.clearAll()
+            l.wallpaper.clear()
             l.files.clear()
             l.icons.clear()
             l.expandedFolders.clear()

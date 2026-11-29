@@ -2,12 +2,9 @@ package app.mooncat.launcher.ui
 
 import android.Manifest
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,10 +46,8 @@ class MainActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { launcher.back() }
         })
-        // Pick the right window format before the first frame.
         val settings = launcher.store.settings.value
-        val theme = Themes.resolve(settings.themeId, launcher.store.customThemes.value)
-        showWallpaper(settings.showWallpaper || theme.isTransparent, theme.background)
+        setWindowColor(Themes.resolve(settings.themeId, launcher.store.customThemes.value).background)
         setContent { LauncherRoot(launcher) }
     }
 
@@ -79,23 +74,9 @@ class MainActivity : FragmentActivity() {
         launcher.widgets.onActivityResult(this, requestCode, resultCode)
     }
 
-    /**
-     * Shows Android's wallpaper behind the launcher, or a solid window color.
-     *
-     * The window must also switch to a translucent pixel format. With an opaque format
-     * Android never clears the screen between frames, so with a see-through background
-     * every frame piles on top of the previous one.
-     */
-    fun showWallpaper(show: Boolean, color: Int) {
-        if (show) {
-            window.setFormat(PixelFormat.TRANSLUCENT)
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(color or 0xFF000000.toInt()))
-            window.setFormat(PixelFormat.OPAQUE)
-        }
+    /** Solid window color behind Compose; the window always stays opaque. */
+    fun setWindowColor(color: Int) {
+        window.setBackgroundDrawable(ColorDrawable(color or 0xFF000000.toInt()))
     }
 
     fun createDocument(name: String, json: Boolean, onResult: (Uri?) -> Unit) {

@@ -7,6 +7,8 @@ import app.mooncat.launcher.data.FileIndex
 import app.mooncat.launcher.data.IconLoader
 import app.mooncat.launcher.data.IconPacks
 import app.mooncat.launcher.data.Store
+import app.mooncat.launcher.data.WallpaperStore
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +29,8 @@ class MoonCatApp : Application() {
         private set
     lateinit var files: FileIndex
         private set
+    lateinit var wallpaper: WallpaperStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -36,6 +40,8 @@ class MoonCatApp : Application() {
         icons = IconLoader(this, iconPacks)
         contacts = ContactsSource(this)
         files = FileIndex(this, scope)
+        wallpaper = WallpaperStore(this)
+        scope.launch { wallpaper.load() }
         if (store.settings.value.searchFiles) files.rebuild(store.fileRoots.value)
     }
 

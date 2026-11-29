@@ -17,6 +17,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import app.mooncat.launcher.R
@@ -35,8 +38,10 @@ fun LauncherRoot(l: Launcher) {
     val custom by l.store.customThemes.collectAsState()
     val theme = Themes.resolve(settings.themeId, custom)
     val reduce = settings.reduceMotion || l.systemAnimationsOff()
-    // A see-through theme always shows Android's wallpaper.
-    val wallpaper = settings.showWallpaper || theme.isTransparent
+    // Moon Cat draws its own wallpaper image. A see-through theme always uses it
+    // (or a night gradient when no image has been chosen).
+    val wallpaperImage by l.wallpaper.image.collectAsState()
+    val wallpaper = (settings.showWallpaper && wallpaperImage != null) || theme.isTransparent
 
     val view = LocalView.current
     LaunchedEffect(theme.isDark, wallpaper) {
@@ -44,7 +49,7 @@ fun LauncherRoot(l: Launcher) {
         val lightBars = !theme.isDark && !wallpaper
         controller.isAppearanceLightStatusBars = lightBars
         controller.isAppearanceLightNavigationBars = lightBars
-        l.activity.showWallpaper(wallpaper, theme.background)
+        l.activity.setWindowColor(if (theme.isTransparent) 0xFF15182E.toInt() else theme.background)
     }
 
     MoonTheme(
@@ -56,8 +61,16 @@ fun LauncherRoot(l: Launcher) {
     ) {
         CompositionLocalProvider(LocalLauncher provides l) {
             val moon = LocalMoon.current
-            val homeBackground = if (wallpaper) Color.Black.copy(alpha = settings.wallpaperDim / 100f) else moon.background
-            Box(Modifier.fillMaxSize().background(homeBackground)) {
+            Box(Modifier.fillMaxSize().background(if (wallpaper) Color(0xFF15182E) else moon.background)) {
+                if (wallpaper) {
+                    val img = wallpaperImage
+                    if (img != null) {
+                        Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3B2A6B), Color(0xFF15182E)))))
+                    }
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
+                }
                 HomeScreen(l)
 
                 AnimatedVisibility(

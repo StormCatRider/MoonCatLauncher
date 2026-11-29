@@ -56,6 +56,7 @@ class Launcher(val activity: MainActivity, val app: MoonCatApp) {
     val icons = app.icons
     val contacts = app.contacts
     val files = app.files
+    val wallpaper = app.wallpaper
     val widgets = WidgetController(activity, store)
 
     val stack = mutableStateListOf<Screen>(Screen.Home).apply {
